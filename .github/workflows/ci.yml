@@ -28,9 +28,4 @@ jobs:
         run: ./scripts/check-localizations.sh
 
       - name: Tests
-        run: |
-          if [ -d Tests ]; then
-            swift test
-          else
-            echo "No tests yet."
-          fi
+        run: swift test
