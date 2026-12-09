@@ -33,6 +33,13 @@ search, pinned items and snippets. No external dependencies.
 - **Pinned items** are never removed automatically.
 - **Snippets** organized in folders.
 - **Auto-paste** into the active app (with Accessibility access).
+- **Paste as plain text** with <kbd>⌥↩</kbd> or <kbd>⌥</kbd>-click (or always, from Settings).
+- **Any global shortcut**: click the recorder in Settings › General and press a combination.
+- **Sensitive data detection**: tokens, API keys, private keys, JWTs, passwords and card
+  numbers are masked (`ghp_••••••a3f`) and deleted automatically after a few minutes
+  unless pinned.
+- **Encrypted at rest**: history and snippets are stored encrypted with a key kept in your
+  Keychain (see [Security](#security)).
 - **Privacy**: ignores password managers (1Password, Bitwarden, Keychain Access…) and
   content marked as concealed/transient (`org.nspasteboard.ConcealedType`, etc.).
   Everything is stored locally.
@@ -57,11 +64,12 @@ Requires macOS 26 or later.
 
 | Shortcut | Action |
 |----------|--------|
-| <kbd>⇧⌘V</kbd> | Open / close the menu (configurable in Settings › General) |
+| <kbd>⇧⌘V</kbd> | Open / close the menu (record any shortcut in Settings › General) |
 | Type | Search history and snippets |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move between rows |
 | <kbd>→</kbd> / <kbd>←</kbd> | Expand / collapse a group or folder |
 | <kbd>↩</kbd> | Paste (or expand a group) |
+| <kbd>⌥↩</kbd> / <kbd>⌥</kbd>-click | Paste as plain text |
 | <kbd>⌘1</kbd> … <kbd>⌘9</kbd>, <kbd>⌘0</kbd> | Paste the item with that number |
 | <kbd>⇥</kbd> | Jump to the next section (Pinned → History → Snippets) |
 | <kbd>⌘P</kbd> | Pin / unpin |
@@ -70,8 +78,8 @@ Requires macOS 26 or later.
 | <kbd>⌘,</kbd> | Settings |
 | <kbd>esc</kbd> | Clear the search or close |
 
-From the menu bar icon: the 10 most recent items (keys <kbd>1</kbd>…<kbd>0</kbd>),
-Settings, Pause Capture, Clear History and Quit.
+From the menu bar icon: the 10 most recent items (keys <kbd>1</kbd>…<kbd>0</kbd>; hold
+<kbd>⌥</kbd> to paste as plain text), Settings, Pause Capture, Clear History and Quit.
 
 ## Building from source
 
@@ -179,9 +187,36 @@ can host on any static HTTPS host:
 To use another feed: `PRISM_UPDATE_FEED_URL="https://example.com/prism/update.json" ./release.sh`
 (an empty string hides the feature).
 
+## Security
+
+- **Encryption at rest.** Clipboard contents (text, rich text, images, thumbnails, file
+  paths, colors) and snippet titles and bodies are encrypted with AES-256-GCM (CryptoKit)
+  before they reach the store. The 256-bit key is created on first launch and kept in
+  your login Keychain as a generic password (service `dev.local.prism`, accessible after
+  first unlock, this device only). It never leaves the Keychain except in memory.
+- **What stays in clear**: metadata only. Dates, item kind, image size, byte size,
+  source app, pin and sensitive flags, copy count, snippet folder names and a keyed
+  HMAC-SHA256 of the content (used to avoid duplicates; it reveals nothing without the key).
+- **Search** decrypts items into an in-memory cache; nothing decrypted is written to disk.
+  About 200 items decrypt in ~3 ms.
+- **Upgrading from 1.0.0** encrypts the existing plaintext history in place on first
+  launch, then checkpoints and vacuums the SQLite store so the old plaintext pages are
+  overwritten.
+- **Sensitive data** (Settings › General › Privacy): GitHub/GitLab/Slack/Stripe/AWS/OpenAI/
+  Anthropic tokens, private keys, JWTs, `password=`/`secret=` assignments and card numbers
+  (Luhn-checked) are flagged, masked in the list, the preview and search, and deleted after
+  1/5/15/60 minutes (default 5) unless pinned. Pinning one asks for confirmation.
+- **Keychain access**: the item belongs to Prism's signature. Because Prism is self-signed
+  (no Apple Team ID), macOS may ask once after an update whether the new build can use the
+  key; choose *Always Allow*. If the key can't be read, Prism doesn't create a new one: it
+  leaves the saved history untouched and keeps new copies in memory until it quits.
+- **Testing without touching your data**: `PRISM_DATA_DIR` (store directory),
+  `PRISM_KEYCHAIN_SERVICE` (Keychain service) and `PRISM_DEFAULTS_SUITE` (preferences)
+  redirect everything to a scratch location.
+
 ## Data and permissions
 
-- History and snippets: `~/Library/Application Support/Prism/Prism.store`.
+- History and snippets: `~/Library/Application Support/Prism/Prism.store` (encrypted).
 - **Accessibility**: only used to simulate <kbd>⌘V</kbd>. Without it, Prism copies the
   item and you paste it yourself. Settings › General shows the live status.
 - **Open at login**: `SMAppService`; may require approval in
@@ -201,11 +236,13 @@ Prism/
 ├── docs/                    # INSTALL.md, icon
 └── Sources/Prism/
     ├── App/                 # main.swift, AppDelegate (menu bar, hotkey)
+    ├── Security/            # sensitive data detector, AES-GCM cipher, Keychain key, vault
     ├── Models/              # ClipItem, Snippet/SnippetFolder (SwiftData), kinds and filters
     ├── Services/            # clipboard, storage, hotkey (Carbon), pasting, Accessibility,
     │                        # preferences, language, login item, updates
     ├── Utilities/           # hex colors, fuzzy search, relative time, icons
     └── Views/               # popup menu, preview, Settings, components
+Tests/PrismTests/            # detector and cipher tests (swift test)
 ```
 
 ## License
