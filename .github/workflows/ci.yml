@@ -13,7 +13,7 @@ jobs:
     # Imagen con Xcode 27 (SDK de macOS 26+ necesario para Liquid Glass).
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Seleccionar Xcode 27.2
         run: |

@@ -1,0 +1,5 @@
+# Etiquetas de runners alojados que la versión de actionlint aún no conoce.
+self-hosted-runner:
+  labels:
+    - xcode-27
+    - xcode-27-xlarge
