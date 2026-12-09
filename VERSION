@@ -1,0 +1,4 @@
+# Fuente única de versión de Prism (la lee build.sh).
+# VERSION → CFBundleShortVersionString · BUILD → CFBundleVersion (súbelo en cada release)
+VERSION=1.0.0
+BUILD=1

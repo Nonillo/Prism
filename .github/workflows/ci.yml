@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Imagen con Xcode 27 (SDK de macOS 26+ necesario para Liquid Glass).
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Seleccionar Xcode 27.2
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version
+          swift --version
+
+      - name: Compilar
+        run: swift build -c release
+
+      - name: Tests
+        run: |
+          if [ -d Tests ]; then
+            swift test
+          else
+            echo "No hay tests todavía."
+          fi

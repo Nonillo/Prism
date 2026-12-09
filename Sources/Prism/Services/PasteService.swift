@@ -1,0 +1,76 @@
+import AppKit
+import ApplicationServices
+
+/// Escribe elementos en el portapapeles y simula ⌘V en la app anterior.
+enum PasteService {
+    static var isTrusted: Bool { AXIsProcessTrusted() }
+
+    static func requestAccessibility() {
+        let key = "AXTrustedCheckOptionPrompt" as CFString
+        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+    }
+
+    static func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    static func write(_ item: ClipItem) {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        switch item.kind {
+        case .file:
+            pb.writeObjects(item.fileURLs as [NSURL])
+        case .image:
+            if let data = item.imageData ?? item.thumbnailData {
+                let type = NSPasteboard.PasteboardType(item.imageUTType ?? NSPasteboard.PasteboardType.png.rawValue)
+                pb.setData(data, forType: type)
+            }
+        case .richText:
+            pb.declareTypes([.rtf, .string], owner: nil)
+            if let rtf = item.rtfData { pb.setData(rtf, forType: .rtf) }
+            pb.setString(item.text ?? "", forType: .string)
+        case .link:
+            pb.declareTypes([.string, .URL], owner: nil)
+            pb.setString(item.text ?? "", forType: .string)
+            pb.setString(item.text ?? "", forType: .URL)
+        case .text, .color:
+            pb.setString(item.text ?? "", forType: .string)
+        }
+        ClipboardMonitor.shared.ignoreCurrentChange()
+    }
+
+    static func write(text: String) {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+        ClipboardMonitor.shared.ignoreCurrentChange()
+    }
+
+    /// Reactiva la app anterior y simula ⌘V si hay permiso de Accesibilidad.
+    /// Devuelve `true` si se pegó automáticamente.
+    @discardableResult
+    static func pasteIntoFrontApp(previousApp: NSRunningApplication?) -> Bool {
+        guard Preferences.shared.autoPaste, isTrusted else { return false }
+        if let previousApp, previousApp != NSRunningApplication.current {
+            previousApp.activate()
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(140))
+            postCommandV()
+        }
+        return true
+    }
+
+    private static func postCommandV() {
+        let source = CGEventSource(stateID: .combinedSessionState)
+        let vKey: CGKeyCode = 9
+        let down = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: true)
+        down?.flags = .maskCommand
+        let up = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: false)
+        up?.flags = .maskCommand
+        down?.post(tap: .cghidEventTap)
+        up?.post(tap: .cghidEventTap)
+    }
+}

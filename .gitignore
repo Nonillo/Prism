@@ -1,0 +1,24 @@
+# Compilación
+.build/
+.swiftpm/
+dist/
+*.dmg
+*.zip
+
+# Material de firma: nunca al repositorio
+*.p12
+*.pfx
+*.key
+*.pem
+*.cer
+*.crt
+*.keychain
+*.keychain-db
+signing/
+secrets/
+
+# macOS / editores
+.DS_Store
+.vscode/
+.idea/
+xcuserdata/

@@ -1,0 +1,228 @@
+import AppKit
+import SwiftUI
+
+/// Panel flotante no activador (como un menú contextual).
+final class PrismPanel: NSPanel {
+    init(size: NSSize, interactive: Bool = true) {
+        super.init(contentRect: NSRect(origin: .zero, size: size),
+                   styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
+                   backing: .buffered, defer: false)
+        isFloatingPanel = true
+        level = .popUpMenu
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        backgroundColor = .clear
+        isOpaque = false
+        hasShadow = true
+        hidesOnDeactivate = false
+        animationBehavior = .none
+        isReleasedWhenClosed = false
+        ignoresMouseEvents = !interactive
+        canBecomeKeyValue = interactive
+    }
+
+    private var canBecomeKeyValue = true
+    override var canBecomeKey: Bool { canBecomeKeyValue }
+    override var canBecomeMain: Bool { false }
+}
+
+final class PanelController {
+    static let width: CGFloat = 312
+
+    private let panel = PrismPanel(size: NSSize(width: PanelController.width, height: 300))
+    let viewModel = PanelViewModel()
+    private let preview = PreviewBubbleController()
+    private var keyMonitor: Any?
+    private var resignObserver: NSObjectProtocol?
+    private var previousApp: NSRunningApplication?
+    private var previewTask: Task<Void, Never>?
+
+    var isVisible: Bool { panel.isVisible }
+
+    init() {
+        viewModel.controller = self
+        let hosting = NSHostingView(rootView: PanelView(model: viewModel))
+        hosting.sizingOptions = []
+        hosting.autoresizingMask = [.width, .height]
+        panel.contentView = hosting
+
+        resignObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification, object: panel, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.hide() }
+        }
+    }
+
+    func toggle() {
+        isVisible ? hide() : show()
+    }
+
+    func show() {
+        let front = NSWorkspace.shared.frontmostApplication
+        previousApp = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? previousApp : front
+        viewModel.prepareForOpen()
+        positionAtMouse()
+        panel.alphaValue = 0
+        panel.makeKeyAndOrderFront(nil)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.12
+            panel.animator().alphaValue = 1
+        }
+        installKeyMonitor()
+    }
+
+    func hide() {
+        previewTask?.cancel()
+        preview.hide()
+        guard panel.isVisible else { return }
+        removeKeyMonitor()
+        panel.orderOut(nil)
+    }
+
+    // MARK: - Posición y tamaño
+
+    private func visibleFrame(for point: NSPoint) -> NSRect {
+        let screen = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? NSScreen.main
+        return screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+    }
+
+    /// Coloca la esquina superior izquierda en el cursor, dentro de la pantalla visible.
+    private func positionAtMouse() {
+        let mouse = NSEvent.mouseLocation
+        let height = PanelViewModel.preferredHeight(for: viewModel.rows)
+        var frame = NSRect(x: mouse.x + 2, y: mouse.y - height - 2, width: Self.width, height: height)
+        let visible = visibleFrame(for: mouse)
+        if frame.maxX > visible.maxX { frame.origin.x = mouse.x - Self.width - 2 }
+        if frame.minY < visible.minY { frame.origin.y = min(mouse.y + 2, visible.maxY - height) }
+        frame = clamp(frame, to: visible)
+        panel.setFrame(frame, display: true)
+    }
+
+    private func clamp(_ rect: NSRect, to visible: NSRect) -> NSRect {
+        var frame = rect
+        frame.origin.x = min(max(frame.minX, visible.minX + 4), visible.maxX - frame.width - 4)
+        frame.origin.y = min(max(frame.minY, visible.minY + 4), visible.maxY - frame.height - 4)
+        return frame
+    }
+
+    /// Ajusta la altura manteniendo fijo el borde superior.
+    func updateHeight(_ height: CGFloat) {
+        guard panel.isVisible, abs(panel.frame.height - height) > 0.5 else { return }
+        var frame = panel.frame
+        let top = frame.maxY
+        frame.size.height = height
+        frame.origin.y = top - height
+        frame = clamp(frame, to: visibleFrame(for: NSPoint(x: frame.midX, y: top)))
+        panel.setFrame(frame, display: true, animate: false)
+        selectedFrameChanged()
+    }
+
+    // MARK: - Vista previa flotante
+
+    func selectionChanged() {
+        previewTask?.cancel()
+        guard panel.isVisible else { return }
+        if preview.isVisible {
+            // Ya visible: actualizar casi al instante para que la navegación sea fluida.
+            previewTask = Task {
+                try? await Task.sleep(for: .milliseconds(60))
+                guard !Task.isCancelled else { return }
+                showPreview()
+            }
+        } else {
+            previewTask = Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Task.isCancelled else { return }
+                showPreview()
+            }
+        }
+    }
+
+    func hidePreview() {
+        previewTask?.cancel()
+        preview.hide()
+    }
+
+    func selectedFrameChanged() {
+        if preview.isVisible { showPreview() }
+    }
+
+    private func showPreview() {
+        guard panel.isVisible, let entry = viewModel.selectedEntry else { preview.hide(); return }
+        let rowFrame = viewModel.selectedRowFrame
+        // Convertir de coordenadas de ventana (arriba-izquierda) a pantalla.
+        let rowTop = panel.frame.maxY - rowFrame.minY
+        preview.show(entry: entry, besides: panel.frame, rowTop: rowTop,
+                     visible: visibleFrame(for: NSPoint(x: panel.frame.midX, y: panel.frame.midY)))
+    }
+
+    // MARK: - Pegado
+
+    func paste(_ entry: PanelEntry) {
+        switch entry {
+        case .clip(let item):
+            PasteService.write(item)
+            DataStore.shared.touch(item)
+        case .snippet(let snippet):
+            PasteService.write(text: snippet.content)
+        }
+        let target = previousApp
+        hide()
+        PasteService.pasteIntoFrontApp(previousApp: target)
+    }
+
+    // MARK: - Teclado
+
+    private func installKeyMonitor() {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let keyCode = event.keyCode
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let chars = event.charactersIgnoringModifiers?.lowercased() ?? ""
+            let handled = MainActor.assumeIsolated { () -> Bool in
+                guard let self, self.panel.isKeyWindow else { return false }
+                return self.handle(keyCode: keyCode, flags: flags, chars: chars)
+            }
+            return handled ? nil : event
+        }
+    }
+
+    private func removeKeyMonitor() {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
+    }
+
+    private func handle(keyCode: UInt16, flags: NSEvent.ModifierFlags, chars: String) -> Bool {
+        let command = flags.contains(.command)
+
+        switch keyCode {
+        case 53: // esc
+            if !viewModel.query.isEmpty { viewModel.query = "" } else { hide() }
+            return true
+        case 125: viewModel.moveSelection(1); return true    // ↓
+        case 126: viewModel.moveSelection(-1); return true   // ↑
+        case 36, 76: viewModel.activateSelected(); return true // ↩
+        case 48: viewModel.jumpToNextSection(); return true  // ⇥
+        case 51 where command: viewModel.deleteSelected(); return true // ⌘⌫
+        case 123 where command: viewModel.cycleFilter(-1); return true // ⌘←
+        case 124 where command: viewModel.cycleFilter(1); return true  // ⌘→
+        case 124: return viewModel.expandSelected()   // → (si no, mueve el cursor del buscador)
+        case 123: return viewModel.collapseSelected() // ←
+        default: break
+        }
+
+        guard command else { return false }
+        if let digit = Int(chars), (0...9).contains(digit) {
+            viewModel.paste(shortcut: digit)
+            return true
+        }
+        switch chars {
+        case "p": viewModel.togglePinSelected(); return true
+        case ",":
+            hide()
+            AppDelegate.shared?.openSettings(.general)
+            return true
+        case "w": hide(); return true
+        default: return false
+        }
+    }
+}
