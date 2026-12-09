@@ -1,6 +1,6 @@
 import AppKit
 
-/// Dibuja el icono de plantilla de la barra de menús (un prisma con rayos).
+/// Draws the menu bar template icon (a prism with light beams).
 enum StatusIcon {
     static func make(paused: Bool) -> NSImage {
         let size = NSSize(width: 20, height: 18)
@@ -16,7 +16,7 @@ enum StatusIcon {
         NSColor.black.setStroke()
         NSColor.black.setFill()
 
-        // Prisma
+        // Prism
         let prism = NSBezierPath()
         prism.move(to: NSPoint(x: 10, y: 16))
         prism.line(to: NSPoint(x: 17.5, y: 3))
@@ -31,14 +31,14 @@ enum StatusIcon {
                 NSBezierPath(roundedRect: NSRect(x: x, y: 5.5, width: 1.8, height: 5.5), xRadius: 0.9, yRadius: 0.9).fill()
             }
         } else {
-            // Rayo de entrada
+            // Incoming beam
             let beam = NSBezierPath()
             beam.move(to: NSPoint(x: 0.5, y: 7.5))
             beam.line(to: NSPoint(x: 8.2, y: 9.2))
             beam.lineWidth = 1.4
             beam.lineCapStyle = .round
             beam.stroke()
-            // Haz dispersado (relleno)
+            // Dispersed fan (filled)
             let fan = NSBezierPath()
             fan.move(to: NSPoint(x: 9.2, y: 9.4))
             fan.line(to: NSPoint(x: 14.2, y: 10.4))
@@ -54,7 +54,7 @@ enum StatusIcon {
         return image
     }
 
-    /// Imagen pequeña para un elemento de menú.
+    /// Small image for a menu item.
     static func menuImage(for item: ClipItem) -> NSImage? {
         let side: CGFloat = 16
         if item.kind == .image, let data = item.thumbnailData, let image = NSImage(data: data) {

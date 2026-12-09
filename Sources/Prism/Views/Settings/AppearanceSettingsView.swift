@@ -7,11 +7,11 @@ struct AppearanceSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                SettingsHeader(symbol: "paintbrush.fill", tint: .pink, title: "Apariencia",
-                               subtitle: "Elige el color de acento del panel y los ajustes.")
+                SettingsHeader(symbol: "paintbrush.fill", tint: .pink, title: "Appearance",
+                               subtitle: "Choose the accent color for the popup and Settings.")
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Color de acento").font(.system(size: 13, weight: .semibold))
+                    Text("Accent color").font(.system(size: 13, weight: .semibold))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 12)], spacing: 12) {
                         ForEach(AccentChoice.allCases) { choice in
                             accentButton(choice)
@@ -22,13 +22,13 @@ struct AppearanceSettingsView: View {
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.primary.opacity(0.04)))
 
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Vista previa").font(.system(size: 13, weight: .semibold))
+                    Text("Preview").font(.system(size: 13, weight: .semibold))
                     previewCard
                 }
                 .padding(18)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.primary.opacity(0.04)))
 
-                Text("El panel usa Liquid Glass y se adapta automáticamente al modo claro u oscuro del sistema.")
+                Text("The popup uses Liquid Glass and automatically adapts to the system’s light or dark mode.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }
@@ -74,7 +74,7 @@ struct AppearanceSettingsView: View {
     private var previewCard: some View {
         let accent = prefs.accent.color
         return VStack(spacing: 0) {
-            Text("Historial")
+            Text("History")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -36,16 +36,17 @@ struct SettingsView: View {
             .navigationTitle(router.section.label)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(minWidth: SettingsWindowController.minSize.width, minHeight: SettingsWindowController.minSize.height)
         .tint(Preferences.shared.accent.color)
     }
 }
 
-/// Cabecera grande reutilizable para cada sección.
+/// Large reusable header for each section.
 struct SettingsHeader: View {
     let symbol: String
     let tint: Color
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
 
     var body: some View {
         HStack(spacing: 14) {

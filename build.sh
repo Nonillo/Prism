@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Compila Prism y empaqueta dist/Prism.app
-# Uso: ./build.sh          → compila
-#      ./build.sh run      → compila y abre la app (cerrando la instancia anterior)
-#      ./build.sh clean    → borra .build y dist
+# Builds Prism and packages dist/Prism.app
+# Usage: ./build.sh          → build
+#        ./build.sh run      → build and open the app (quitting the running instance)
+#        ./build.sh clean    → remove .build and dist
 #
-# Variables opcionales:
-#   PRISM_SIGN_IDENTITY     identidad de firma (por defecto "Prism Local Signing" si existe; si no, ad-hoc)
-#   PRISM_SIGNING_KEYCHAIN  llavero concreto donde buscar la identidad (p. ej. el temporal de CI);
-#                           si no se indica, se usa la lista de búsqueda por defecto
-#   PRISM_UPDATE_FEED_URL   URL del feed de actualizaciones (por defecto GitHub Releases; "" = oculta)
-#   PRISM_ALLOW_ADHOC=1     permitir firma ad-hoc si la identidad no está disponible
+# Optional variables:
+#   PRISM_SIGN_IDENTITY     signing identity (default "Prism Local Signing" if present; otherwise ad-hoc)
+#   PRISM_SIGNING_KEYCHAIN  specific keychain to look up the identity in (e.g. the temporary CI one);
+#                           when unset, the default search list is used
+#   PRISM_UPDATE_FEED_URL   update feed URL (default GitHub Releases; "" = hidden)
+#   PRISM_ALLOW_ADHOC=1     allow ad-hoc signing if the identity is not available
 set -euo pipefail
 
-# `timeout` no existe en todas las versiones de macOS: sin él, se ejecuta sin límite.
+# `timeout` is not available on every macOS version: without it, commands run unbounded.
 command -v timeout >/dev/null 2>&1 || timeout() { shift; "$@"; }
 
 cd "$(dirname "$0")"
@@ -22,20 +22,20 @@ CONFIG="release"
 
 if [[ "${1:-}" == "clean" ]]; then
     rm -rf .build dist
-    echo "Limpio."
+    echo "Clean."
     exit 0
 fi
 
-# --- Versión (fuente única: VERSION) ---
+# --- Version (single source: VERSION) ---
 VERSION="$(grep -E '^VERSION=' VERSION | cut -d= -f2 | tr -d '[:space:]')"
 BUILD="$(grep -E '^BUILD=' VERSION | cut -d= -f2 | tr -d '[:space:]')"
-[[ -n "$VERSION" && -n "$BUILD" ]] || { echo "✗ VERSION mal formado"; exit 1; }
+[[ -n "$VERSION" && -n "$BUILD" ]] || { echo "✗ Malformed VERSION file"; exit 1; }
 
-echo "▸ Compilando Prism $VERSION ($BUILD) [$CONFIG]…"
+echo "▸ Building Prism $VERSION ($BUILD) [$CONFIG]…"
 swift build -c "$CONFIG"
 BIN="$(swift build -c "$CONFIG" --show-bin-path)/Prism"
 
-echo "▸ Empaquetando Prism.app…"
+echo "▸ Packaging Prism.app…"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Prism"
@@ -43,12 +43,16 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 PLIST="$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$PLIST"
-# Feed de actualizaciones: por defecto la API de GitHub Releases. PRISM_UPDATE_FEED_URL="" lo desactiva.
+# Update feed: GitHub Releases API by default. PRISM_UPDATE_FEED_URL="" disables it.
 FEED_URL="${PRISM_UPDATE_FEED_URL-https://api.github.com/repos/Nonillo/Prism/releases/latest}"
 /usr/libexec/PlistBuddy -c "Set :PrismUpdateFeedURL $FEED_URL" "$PLIST"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
-echo "▸ Generando icono…"
+echo "▸ Compiling localizations…"
+# Resources/Localizable.xcstrings → Contents/Resources/{en,es}.lproj (.strings/.stringsdict)
+xcrun xcstringstool compile Resources/Localizable.xcstrings --output-directory "$APP/Contents/Resources"
+
+echo "▸ Generating icon…"
 ICON_CACHE="$ROOT/.build/AppIcon.icns"
 if [[ ! -f "$ICON_CACHE" || Tools/make-icon.swift -nt "$ICON_CACHE" ]]; then
     TMP="$(mktemp -d)"
@@ -58,41 +62,41 @@ if [[ ! -f "$ICON_CACHE" || Tools/make-icon.swift -nt "$ICON_CACHE" ]]; then
 fi
 cp "$ICON_CACHE" "$APP/Contents/Resources/AppIcon.icns"
 
-# --- Firma ---
+# --- Signing ---
 IDENTITY="${PRISM_SIGN_IDENTITY:-Prism Local Signing}"
 SIGNED_WITH="adhoc"
 KEYCHAIN_ARGS=()
 [[ -n "${PRISM_SIGNING_KEYCHAIN:-}" ]] && KEYCHAIN_ARGS=(--keychain "$PRISM_SIGNING_KEYCHAIN")
 if security find-identity -p codesigning ${PRISM_SIGNING_KEYCHAIN:+"$PRISM_SIGNING_KEYCHAIN"} 2>/dev/null \
     | grep -q "\"$IDENTITY\""; then
-    echo "▸ Firmando con «${IDENTITY}» (firma estable, hardened runtime)…"
-    # timeout: si el llavero pide permiso mediante un diálogo, no nos quedamos colgados.
+    echo "▸ Signing with \"${IDENTITY}\" (stable signature, hardened runtime)…"
+    # timeout: if the keychain asks for permission with a dialog, we don't hang.
     if timeout 45 codesign --force --options runtime --timestamp=none \
         --identifier dev.local.prism ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} -s "$IDENTITY" "$APP"; then
         SIGNED_WITH="identity"
     else
         cat >&2 <<MSG
-✗ codesign no pudo usar la clave de «${IDENTITY}» (el llavero pide permiso o lo denegó).
-  Ejecuta UNA vez en Terminal (te pedirá la contraseña de tu Mac) y vuelve a compilar:
+✗ codesign couldn't use the key for "${IDENTITY}" (the keychain is asking for permission or denied it).
+  Run this ONCE in Terminal (it will ask for your Mac password), then build again:
 
     security set-key-partition-list -S apple-tool:,apple:,codesign: -s -D "${IDENTITY}" -t private ~/Library/Keychains/login.keychain-db
 
 MSG
         if [[ "${PRISM_ALLOW_ADHOC:-0}" != "1" ]]; then exit 1; fi
-        echo "⚠︎ PRISM_ALLOW_ADHOC=1: se firma ad-hoc (la firma NO será estable)." >&2
+        echo "⚠︎ PRISM_ALLOW_ADHOC=1: signing ad-hoc (the signature will NOT be stable)." >&2
     fi
 fi
 if [[ "$SIGNED_WITH" == "adhoc" ]]; then
-    echo "▸ Firmando ad-hoc (crea una firma estable con ./scripts/create-signing-cert.sh)…"
+    echo "▸ Signing ad-hoc (create a stable signature with ./scripts/create-signing-cert.sh)…"
     codesign --force --identifier dev.local.prism -s - "$APP"
 fi
 codesign --verify --strict "$APP"
 
-echo "✓ Listo: $APP"
+echo "✓ Done: $APP"
 
 if [[ "${1:-}" == "run" ]]; then
     pkill -x Prism 2>/dev/null || true
     sleep 0.3
     open "$APP"
-    echo "▸ Prism en ejecución (icono en la barra de menús)."
+    echo "▸ Prism is running (icon in the menu bar)."
 fi

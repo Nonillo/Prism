@@ -5,7 +5,7 @@ enum FuzzyMatch {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
     }
 
-    /// Puntuación de coincidencia: nil si no coincide. Mayor = mejor.
+    /// Match score: nil when there is no match. Higher is better.
     static func score(_ query: String, in text: String) -> Int? {
         let q = fold(query.trimmingCharacters(in: .whitespaces))
         guard !q.isEmpty else { return 0 }
@@ -14,10 +14,10 @@ enum FuzzyMatch {
             let offset = t.distance(from: t.startIndex, to: range.lowerBound)
             return 1000 - min(offset, 500)
         }
-        // Todas las palabras presentes
+        // Every word present
         let words = q.split(separator: " ")
         if words.count > 1, words.allSatisfy({ t.contains($0) }) { return 400 }
-        // Subsecuencia (difusa)
+        // Subsequence (fuzzy)
         var score = 0, streak = 0
         var idx = t.startIndex
         for ch in q where ch != " " {

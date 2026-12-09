@@ -1,7 +1,7 @@
 import AppKit
 import Observation
 
-/// Elemento pegable (historial o snippet).
+/// A pasteable entry (history item or snippet).
 enum PanelEntry: Identifiable {
     case clip(ClipItem)
     case snippet(Snippet)
@@ -14,10 +14,10 @@ enum PanelEntry: Identifiable {
     }
 }
 
-/// Fila del menú emergente.
+/// A row in the popup menu.
 enum PopupRow: Identifiable {
     case header(String)
-    /// `shortcut`: 1…9, 0 para los diez primeros del historial.
+    /// `shortcut`: 1…9, 0 for the first ten history items.
     case entry(PanelEntry, shortcut: Int?, indent: Bool)
     case group(id: String, title: String, count: Int, expanded: Bool)
     case folder(SnippetFolder, expanded: Bool)
@@ -75,18 +75,19 @@ final class PanelViewModel {
     var selectedID: String? {
         didSet { if oldValue != selectedID { controller?.selectionChanged() } }
     }
-    /// Marco de la fila seleccionada en coordenadas de la ventana (origen arriba a la izquierda).
+    /// Frame of the selected row in window coordinates (top-left origin).
     var selectedRowFrame: CGRect = .zero {
         didSet { if oldValue != selectedRowFrame { controller?.selectedFrameChanged() } }
     }
     var openToken = 0
     var keyboardScrollToken = 0
-    var isTrusted = PasteService.isTrusted
+    /// Live Accessibility status (drives the footer hint and the permission icon).
+    var isTrusted: Bool { AccessibilityStatus.shared.isTrusted }
 
     weak var controller: PanelController?
     private var store: DataStore { .shared }
 
-    // MARK: Construcción de filas
+    // MARK: Building rows
 
     var rows: [PopupRow] {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
@@ -98,11 +99,11 @@ final class PanelViewModel {
         let history = filter == .pinned ? [] : base.filter { !$0.isPinned }
 
         if !pinned.isEmpty {
-            rows.append(.header("Fijados"))
+            rows.append(.header(String(localized: "Pinned")))
             rows += pinned.map { .entry(.clip($0), shortcut: nil, indent: false) }
         }
         if !history.isEmpty {
-            rows.append(.header("Historial"))
+            rows.append(.header(String(localized: "History")))
             for (index, item) in history.prefix(10).enumerated() {
                 rows.append(.entry(.clip(item), shortcut: (index + 1) % 10, indent: false))
             }
@@ -122,7 +123,7 @@ final class PanelViewModel {
             _ = store.snippetRevision
             let folders = store.folders.filter { !$0.snippets.isEmpty }
             if !folders.isEmpty {
-                rows.append(.header("Snippets"))
+                rows.append(.header(String(localized: "Snippets")))
                 for folder in folders {
                     let id = "f-\(folder.id.uuidString)"
                     let isOpen = expanded.contains(id)
@@ -140,7 +141,7 @@ final class PanelViewModel {
         var rows: [PopupRow] = []
         let clips = rank(base, text: \.searchableText).prefix(60)
         if !clips.isEmpty {
-            rows.append(.header("Resultados"))
+            rows.append(.header(String(localized: "Results")))
             for (index, item) in clips.enumerated() {
                 rows.append(.entry(.clip(item), shortcut: index < 10 ? (index + 1) % 10 : nil, indent: false))
             }
@@ -151,7 +152,7 @@ final class PanelViewModel {
                 "\($0.title) \($0.content) \($0.folder?.name ?? "")"
             }
             if !snippets.isEmpty {
-                rows.append(.header("Snippets"))
+                rows.append(.header(String(localized: "Snippets")))
                 rows += snippets.prefix(30).map { .entry(.snippet($0), shortcut: nil, indent: false) }
             }
         }
@@ -172,7 +173,7 @@ final class PanelViewModel {
         return scored.map { list[$0.offset] }
     }
 
-    /// Altura deseada del panel según su contenido.
+    /// Preferred popup height for its content.
     static func preferredHeight(for rows: [PopupRow]) -> CGFloat {
         let content = rows.reduce(CGFloat(0)) { sum, row in
             if case .header = row { return sum + headerHeight }
@@ -181,7 +182,7 @@ final class PanelViewModel {
         return min(maxHeight, max(minHeight, chromeHeight + content))
     }
 
-    // MARK: Selección
+    // MARK: Selection
 
     var selectedRow: PopupRow? {
         let list = rows
@@ -200,7 +201,7 @@ final class PanelViewModel {
         query = ""
         filter = .all
         expanded.removeAll()
-        isTrusted = PasteService.isTrusted
+        AccessibilityStatus.shared.refresh()
         selectFirst()
         openToken += 1
     }
@@ -214,7 +215,7 @@ final class PanelViewModel {
         keyboardScrollToken += 1
     }
 
-    /// Salta a la primera fila de la siguiente sección (⇥).
+    /// Jumps to the first row of the next section (⇥).
     func jumpToNextSection() {
         let list = rows
         guard let currentIndex = list.firstIndex(where: { $0.id == selectedRow?.id }) else { return }
@@ -228,13 +229,13 @@ final class PanelViewModel {
         keyboardScrollToken += 1
     }
 
-    // MARK: Expandir / contraer
+    // MARK: Expand / collapse
 
     func toggleExpanded(_ id: String) {
         if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
     }
 
-    /// → : expande el grupo seleccionado y entra en él. Devuelve si se gestionó.
+    /// → : expands the selected group and moves into it. Returns whether it was handled.
     func expandSelected() -> Bool {
         guard let row = selectedRow, row.isExpandable else { return false }
         if !row.isExpanded { expanded.insert(row.id) }
@@ -247,7 +248,7 @@ final class PanelViewModel {
         return true
     }
 
-    /// ← : contrae el grupo (o vuelve al grupo padre). Devuelve si se gestionó.
+    /// ← : collapses the group (or returns to the parent group). Returns whether it was handled.
     func collapseSelected() -> Bool {
         guard let row = selectedRow else { return false }
         if row.isExpandable, row.isExpanded {
@@ -264,7 +265,7 @@ final class PanelViewModel {
         return true
     }
 
-    // MARK: Acciones
+    // MARK: Actions
 
     func activateSelected() {
         guard let row = selectedRow else { return }

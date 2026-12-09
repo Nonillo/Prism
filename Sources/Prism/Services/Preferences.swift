@@ -14,13 +14,13 @@ enum AccentChoice: String, CaseIterable, Identifiable, Sendable {
 
     var label: String {
         switch self {
-        case .prism: "Prisma"
-        case .blue: "Azul"
-        case .purple: "Violeta"
-        case .pink: "Rosa"
-        case .orange: "Naranja"
-        case .green: "Verde"
-        case .graphite: "Grafito"
+        case .prism: String(localized: "Prism", comment: "Accent color name")
+        case .blue: String(localized: "Blue")
+        case .purple: String(localized: "Purple")
+        case .pink: String(localized: "Pink")
+        case .orange: String(localized: "Orange")
+        case .green: String(localized: "Green")
+        case .graphite: String(localized: "Graphite")
         }
     }
 
@@ -36,7 +36,7 @@ enum AccentChoice: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Degradado decorativo usado en iconos y cabeceras.
+    /// Decorative gradient used in icons and headers.
     var gradient: LinearGradient {
         switch self {
         case .prism:
@@ -50,7 +50,7 @@ enum AccentChoice: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Combinaciones de atajo global disponibles.
+/// Available global shortcut combinations.
 enum HotKeyPreset: String, CaseIterable, Identifiable, Sendable {
     case cmdShiftV, optCmdV, ctrlCmdV, cmdShiftC
 
@@ -83,8 +83,8 @@ final class Preferences {
         ExcludedApp(bundleID: "com.1password.1password", name: "1Password"),
         ExcludedApp(bundleID: "com.agilebits.onepassword7", name: "1Password 7"),
         ExcludedApp(bundleID: "com.bitwarden.desktop", name: "Bitwarden"),
-        ExcludedApp(bundleID: "com.apple.keychainaccess", name: "Acceso a Llaveros"),
-        ExcludedApp(bundleID: "com.apple.Passwords", name: "Contraseñas"),
+        ExcludedApp(bundleID: "com.apple.keychainaccess", name: "Keychain Access"),
+        ExcludedApp(bundleID: "com.apple.Passwords", name: "Passwords"),
         ExcludedApp(bundleID: "com.dashlane.Dashlane", name: "Dashlane"),
         ExcludedApp(bundleID: "org.keepassxc.keepassxc", name: "KeePassXC"),
         ExcludedApp(bundleID: "com.lastpass.LastPass", name: "LastPass"),

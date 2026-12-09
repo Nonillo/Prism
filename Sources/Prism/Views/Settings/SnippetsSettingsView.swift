@@ -15,15 +15,22 @@ struct SnippetsSettingsView: View {
 
     var body: some View {
         let _ = store.snippetRevision
-        HStack(spacing: 0) {
-            foldersColumn
-                .frame(width: 190)
-            Divider()
-            snippetsColumn
-                .frame(width: 230)
-            Divider()
-            editor
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        GeometryReader { proxy in
+            // Explicit column widths: the list columns shrink first so the editor keeps
+            // at least ~220 pt, even at the window's minimum size.
+            let total = proxy.size.width
+            let folders = min(190, max(130, total * 0.26))
+            let snippets = min(230, max(170, total * 0.32))
+            HStack(spacing: 0) {
+                foldersColumn
+                    .frame(width: folders)
+                Divider()
+                snippetsColumn
+                    .frame(width: snippets)
+                Divider()
+                editor
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
         .onAppear {
             if selectedFolderID == nil { selectedFolderID = store.folders.first?.id }
@@ -31,18 +38,18 @@ struct SnippetsSettingsView: View {
         }
     }
 
-    // MARK: Carpetas
+    // MARK: Folders
 
     private var foldersColumn: some View {
         VStack(spacing: 0) {
-            columnHeader("Carpetas")
+            columnHeader("Folders")
             List(selection: $selectedFolderID) {
                 ForEach(store.folders) { folder in
                     Label {
                         HStack {
-                            Text(folder.name.isEmpty ? "Sin nombre" : folder.name)
+                            Text(folder.name.isEmpty ? String(localized: "Untitled") : folder.name)
                             Spacer()
-                            Text("\(folder.snippets.count)")
+                            Text(verbatim: "\(folder.snippets.count)")
                                 .font(.system(size: 11, weight: .medium, design: .rounded))
                                 .foregroundStyle(.secondary)
                         }
@@ -52,7 +59,7 @@ struct SnippetsSettingsView: View {
                     }
                     .tag(folder.id)
                     .contextMenu {
-                        Button("Eliminar carpeta", role: .destructive) { deleteFolder(folder) }
+                        Button("Delete Folder", role: .destructive) { deleteFolder(folder) }
                     }
                 }
             }
@@ -88,10 +95,10 @@ struct SnippetsSettingsView: View {
                 List(selection: $selectedSnippetID) {
                     ForEach(folder.sortedSnippets) { snippet in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(snippet.title.isEmpty ? "Sin título" : snippet.title)
+                            Text(snippet.title.isEmpty ? String(localized: "Untitled") : snippet.title)
                                 .font(.system(size: 13, weight: .medium))
                                 .lineLimit(1)
-                            Text(snippet.content.isEmpty ? "Vacío" : snippet.content.replacingOccurrences(of: "\n", with: " "))
+                            Text(snippet.content.isEmpty ? String(localized: "Empty") : snippet.content.replacingOccurrences(of: "\n", with: " "))
                                 .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -99,7 +106,7 @@ struct SnippetsSettingsView: View {
                         .padding(.vertical, 3)
                         .tag(snippet.id)
                         .contextMenu {
-                            Button("Eliminar snippet", role: .destructive) { deleteSnippet(snippet) }
+                            Button("Delete Snippet", role: .destructive) { deleteSnippet(snippet) }
                         }
                     }
                 }
@@ -111,7 +118,7 @@ struct SnippetsSettingsView: View {
                     if let snippet = selectedSnippet { deleteSnippet(snippet) }
                 }, canRemove: selectedSnippet != nil)
             } else {
-                placeholder(symbol: "folder.badge.plus", text: "Crea una carpeta para empezar")
+                placeholder(symbol: "folder.badge.plus", text: "Create a folder to get started")
             }
         }
     }
@@ -133,14 +140,15 @@ struct SnippetsSettingsView: View {
                 .id(snippet.id)
         } else {
             placeholder(symbol: "text.quote", text: selectedFolder == nil
-                        ? "Sin carpeta seleccionada" : "Selecciona o crea un snippet")
+                        ? "No folder selected" : "Select or create a snippet")
         }
     }
 
-    // MARK: Utilidades
+    // MARK: Helpers
 
-    private func columnHeader(_ title: String) -> some View {
-        Text(title.uppercased())
+    private func columnHeader(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .textCase(.uppercase)
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -160,7 +168,7 @@ struct SnippetsSettingsView: View {
         .padding(8)
     }
 
-    private func placeholder(symbol: String, text: String) -> some View {
+    private func placeholder(symbol: String, text: LocalizedStringKey) -> some View {
         VStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.system(size: 34, weight: .light))
@@ -177,7 +185,7 @@ private struct FolderNameField: View {
     @Bindable var folder: SnippetFolder
 
     var body: some View {
-        TextField("Nombre de la carpeta", text: $folder.name)
+        TextField("Folder name", text: $folder.name)
             .textFieldStyle(.roundedBorder)
             .font(.system(size: 13, weight: .semibold))
             .onChange(of: folder.name) { DataStore.shared.snippetsChanged() }
@@ -189,7 +197,7 @@ private struct SnippetEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField("Título", text: $snippet.title)
+            TextField("Title", text: $snippet.title)
                 .textFieldStyle(.plain)
                 .font(.system(size: 20, weight: .semibold))
                 .onChange(of: snippet.title) { DataStore.shared.snippetsChanged() }
@@ -204,12 +212,12 @@ private struct SnippetEditor: View {
                 .onChange(of: snippet.content) { DataStore.shared.snippetsChanged() }
 
             HStack {
-                Text("\(snippet.content.count) caracteres")
+                Text("\(snippet.content.count) characters")
                 Spacer()
                 Button {
                     PasteService.write(text: snippet.content)
                 } label: {
-                    Label("Copiar", systemImage: "doc.on.doc")
+                    Label("Copy", systemImage: "doc.on.doc")
                 }
                 .buttonStyle(.glass)
             }

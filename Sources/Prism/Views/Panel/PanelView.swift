@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Menú emergente compacto de Prism.
+/// Prism's compact popup menu.
 struct PanelView: View {
-    /// Espacio de coordenadas = ventana del panel (origen arriba a la izquierda).
+    /// Coordinate space = the popup window (top-left origin).
     nonisolated static let coordinateSpace = "prism.popup"
     @Bindable var model: PanelViewModel
     @FocusState private var searchFocused: Bool
@@ -50,14 +50,14 @@ struct PanelView: View {
         return rows.first(where: \.isSelectable)?.id
     }
 
-    // MARK: Buscador
+    // MARK: Search
 
     private var searchField: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
-            TextField("Buscar", text: $model.query)
+            TextField("Search", text: $model.query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .focused($searchFocused)
@@ -79,7 +79,7 @@ struct PanelView: View {
             .strokeBorder(searchFocused ? accent.opacity(0.45) : .primary.opacity(0.06), lineWidth: 1))
     }
 
-    // MARK: Filtros (solo iconos)
+    // MARK: Filters (icons only)
 
     private var filterBar: some View {
         HStack(spacing: 2) {
@@ -109,7 +109,7 @@ struct PanelView: View {
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: model.filter)
     }
 
-    // MARK: Lista
+    // MARK: List
 
     @ViewBuilder
     private func list(_ rows: [PopupRow], selectedID: String?) -> some View {
@@ -129,7 +129,7 @@ struct PanelView: View {
                 }
                 .scrollIndicators(.automatic)
                 .onScrollPhaseChange { _, phase in
-                    // Ocultar la vista previa mientras se desplaza la lista.
+                    // Hide the preview while the list scrolls.
                     if phase.isScrolling { model.controller?.hidePreview() }
                     else if phase == .idle { model.controller?.selectionChanged() }
                 }
@@ -147,7 +147,7 @@ struct PanelView: View {
     @ViewBuilder
     private func rowView(_ row: PopupRow, isSelected: Bool) -> some View {
         if case .header(let title) = row {
-            Text(title)
+            Text(verbatim: title)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -175,11 +175,11 @@ struct PanelView: View {
     @ViewBuilder
     private func contextMenu(for row: PopupRow) -> some View {
         if let entry = row.entry {
-            Button(model.isTrusted && prefs.autoPaste ? "Pegar" : "Copiar") { model.controller?.paste(entry) }
+            Button(model.isTrusted && prefs.autoPaste ? "Paste" : "Copy") { model.controller?.paste(entry) }
             if case .clip(let item) = entry {
-                Button(item.isPinned ? "Desfijar" : "Fijar") { DataStore.shared.togglePin(item) }
+                Button(item.isPinned ? "Unpin" : "Pin") { DataStore.shared.togglePin(item) }
                 Divider()
-                Button("Eliminar", role: .destructive) { DataStore.shared.delete(item) }
+                Button("Delete", role: .destructive) { DataStore.shared.delete(item) }
             }
         }
     }
@@ -189,26 +189,26 @@ struct PanelView: View {
             Image(systemName: model.query.isEmpty ? "clipboard" : "magnifyingglass")
                 .font(.system(size: 22, weight: .light))
                 .foregroundStyle(prefs.accent.gradient)
-            Text(model.query.isEmpty ? "Nada por aquí todavía" : "Sin resultados")
+            Text(model.query.isEmpty ? "Nothing here yet" : "No results")
                 .font(.system(size: 13, weight: .medium))
-            Text(model.query.isEmpty ? "Copia algo y aparecerá aquí." : "Prueba con otra búsqueda.")
+            Text(model.query.isEmpty ? "Copy something and it will show up here." : "Try a different search.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    // MARK: Pie
+    // MARK: Footer
 
     private var footer: some View {
         HStack(spacing: 8) {
-            hint("↩", model.isTrusted && prefs.autoPaste ? "pegar" : "copiar")
-            hint("⌘P", "fijar")
-            hint("⌘⌫", "borrar")
+            hint("↩", model.isTrusted && prefs.autoPaste ? "paste" : "copy")
+            hint("⌘P", "pin")
+            hint("⌘⌫", "delete")
             Spacer(minLength: 0)
             if !model.isTrusted && prefs.autoPaste {
                 Button {
-                    PasteService.openAccessibilitySettings()
+                    AccessibilityStatus.shared.openSystemSettings()
                     model.controller?.hide()
                 } label: {
                     Image(systemName: "hand.raised.fill")
@@ -216,7 +216,7 @@ struct PanelView: View {
                         .foregroundStyle(.orange)
                 }
                 .buttonStyle(.plain)
-                .help("Activa Accesibilidad para pegar automáticamente. Sin permiso, Prism solo copia.")
+                .help("Allow Prism in Accessibility to paste automatically. Without it, Prism only copies.")
             }
             Button {
                 model.controller?.hide()
@@ -227,15 +227,15 @@ struct PanelView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .help("Ajustes (⌘,)")
+            .help("Settings (⌘,)")
         }
         .padding(.horizontal, 10)
         .frame(height: 26)
     }
 
-    private func hint(_ key: String, _ label: String) -> some View {
+    private func hint(_ key: String, _ label: LocalizedStringKey) -> some View {
         HStack(spacing: 3) {
-            Text(key)
+            Text(verbatim: key)
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
             Text(label)
                 .font(.system(size: 10))

@@ -1,60 +1,72 @@
 import SwiftUI
-import Combine
 
 struct GeneralSettingsView: View {
     @Bindable private var prefs = Preferences.shared
-    @State private var trusted = PasteService.isTrusted
+    private var accessibility = AccessibilityStatus.shared
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
     @State private var loginError: String?
     @State private var showClearConfirm = false
+    @State private var language = AppLanguage.current
+    @State private var pendingLanguage: AppLanguage?
 
     private let limits = [50, 100, 200, 500, 1000]
-    private let timer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Form {
             Section {
-                permissionCard
+                if accessibility.isTrusted {
+                    autoPasteEnabledRow
+                } else {
+                    permissionCard
+                }
             }
 
             Section {
-                Picker("Elementos a conservar", selection: $prefs.historyLimit) {
-                    ForEach(limits, id: \.self) { Text("\($0)").tag($0) }
+                Picker("Items to keep", selection: $prefs.historyLimit) {
+                    ForEach(limits, id: \.self) { Text(verbatim: "\($0)").tag($0) }
                 }
                 .onChange(of: prefs.historyLimit) { DataStore.shared.enforceLimit() }
-                Toggle("Capturar imágenes", isOn: $prefs.captureImages)
-                Toggle("Pausar captura", isOn: $prefs.isPaused)
-                LabeledContent("Elementos guardados") {
+                Toggle("Capture images", isOn: $prefs.captureImages)
+                Toggle("Pause capture", isOn: $prefs.isPaused)
+                LabeledContent("Saved items") {
                     HStack {
-                        Text("\(DataStore.shared.items.count)").foregroundStyle(.secondary)
-                        Button("Borrar historial…") { showClearConfirm = true }
+                        Text(verbatim: "\(DataStore.shared.items.count)").foregroundStyle(.secondary)
+                        Button("Clear History…") { showClearConfirm = true }
                     }
                 }
             } header: {
-                Text("Historial")
+                Text("History")
             } footer: {
-                Text("Los elementos fijados nunca se eliminan automáticamente.")
+                Text("Pinned items are never removed automatically.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            Section("Panel") {
-                Picker("Atajo global", selection: $prefs.hotKey) {
+            Section("Popup") {
+                Picker("Global shortcut", selection: $prefs.hotKey) {
                     ForEach(HotKeyPreset.allCases) { preset in
-                        Text(preset.display).tag(preset)
+                        Text(verbatim: preset.display).tag(preset)
                     }
                 }
                 .onChange(of: prefs.hotKey) { AppDelegate.shared?.registerHotKey() }
-                LabeledContent("Abrir Prism") {
+                LabeledContent("Open Prism") {
                     HStack(spacing: 3) {
                         ForEach(prefs.hotKey.keys, id: \.self) { KeyCap(text: $0) }
                     }
                 }
-                Toggle("Pegar automáticamente en la app activa", isOn: $prefs.autoPaste)
-                Toggle("Mostrar vista previa", isOn: $prefs.showPreview)
+                Toggle("Paste automatically into the active app", isOn: $prefs.autoPaste)
+                Toggle("Show preview", isOn: $prefs.showPreview)
             }
 
-            Section("Sistema") {
-                Toggle("Abrir Prism al iniciar sesión", isOn: $launchAtLogin)
+            Section("System") {
+                Picker("Language", selection: Binding(
+                    get: { language },
+                    set: { newValue in if newValue != language { pendingLanguage = newValue } }
+                )) {
+                    ForEach(AppLanguage.allCases) { option in
+                        option.title.tag(option)
+                    }
+                }
+                Toggle("Open Prism at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, newValue in
                         guard newValue != LaunchAtLogin.isEnabled else { return }
                         loginError = LaunchAtLogin.set(newValue)
@@ -64,55 +76,78 @@ struct GeneralSettingsView: View {
                     Label(loginError, systemImage: "exclamationmark.triangle")
                         .font(.caption).foregroundStyle(.orange)
                 } else if LaunchAtLogin.requiresApproval {
-                    Label("Aprueba Prism en Ajustes del Sistema › General › Ítems de inicio.",
+                    Label("Approve Prism in System Settings › General › Login Items.",
                           systemImage: "info.circle")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
         .formStyle(.grouped)
-        .onReceive(timer) { _ in trusted = PasteService.isTrusted }
-        .confirmationDialog("¿Borrar el historial?", isPresented: $showClearConfirm) {
-            Button("Borrar historial", role: .destructive) { DataStore.shared.clearHistory() }
+        .confirmationDialog("Clear the history?", isPresented: $showClearConfirm) {
+            Button("Clear History", role: .destructive) { DataStore.shared.clearHistory() }
         } message: {
-            Text("Se eliminarán todos los elementos excepto los fijados.")
+            Text("All items except pinned ones will be removed.")
+        }
+        .alert("Prism will restart to apply the language",
+               isPresented: Binding(get: { pendingLanguage != nil }, set: { if !$0 { pendingLanguage = nil } })) {
+            Button("Restart Now") {
+                guard let pendingLanguage else { return }
+                language = pendingLanguage
+                self.pendingLanguage = nil
+                AppLanguage.apply(pendingLanguage)
+            }
+            Button("Cancel", role: .cancel) { pendingLanguage = nil }
         }
     }
 
+    /// Calm single-line status shown once auto-paste works.
+    private var autoPasteEnabledRow: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+            Text("Auto-paste enabled")
+            Spacer()
+            Button("Open Accessibility Settings") { accessibility.openSystemSettings() }
+                .buttonStyle(.link)
+                .font(.system(size: 12))
+        }
+    }
+
+    /// Shown while Prism lacks Accessibility access.
     private var permissionCard: some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: trusted ? "checkmark.shield.fill" : "hand.raised.fill")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill((trusted ? Color.green : Color.orange).gradient))
-                .contentTransition(.symbolEffect(.replace))
+            Image(systemName: "command")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(.primary.opacity(0.06)))
             VStack(alignment: .leading, spacing: 6) {
-                Text(trusted ? "Pegado automático activo" : "Permite el pegado automático")
+                Text("Enable auto-paste")
                     .font(.system(size: 14, weight: .semibold))
-                Text(trusted
-                     ? "Prism puede pegar directamente en la app en la que estabas trabajando."
-                     : "Prism necesita permiso de Accesibilidad para simular ⌘V. Mientras tanto, los elementos se copian al portapapeles y puedes pegarlos tú mismo.")
+                Text("Allow Prism in Accessibility so it can paste into the app you were using. Until then, items are copied and you paste them yourself.")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if !trusted {
-                    HStack {
-                        Button("Solicitar permiso") { PasteService.requestAccessibility() }
-                            .buttonStyle(.glassProminent)
-                        Button("Abrir Accesibilidad") { PasteService.openAccessibilitySettings() }
-                            .buttonStyle(.glass)
-                    }
-                    .padding(.top, 2)
-                    Text("Si recompilas la app, puede que tengas que quitarla y volver a añadirla en la lista.")
+                HStack {
+                    Button("Grant Access") { accessibility.requestAccess() }
+                        .buttonStyle(.glassProminent)
+                    Button("Open Settings") { accessibility.openSystemSettings() }
+                        .buttonStyle(.glass)
+                        .tint(nil)
+                }
+                .padding(.top, 2)
+                if accessibility.showTroubleshooting {
+                    Text("Already enabled? Remove Prism from the list with − and add it again.")
                         .font(.system(size: 11))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .transition(.opacity)
                 }
             }
             Spacer(minLength: 0)
         }
         .padding(.vertical, 4)
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: trusted)
+        .animation(.easeInOut(duration: 0.2), value: accessibility.showTroubleshooting)
     }
 }

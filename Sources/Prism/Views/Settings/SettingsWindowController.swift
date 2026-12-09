@@ -8,11 +8,11 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .general: "General"
-        case .appearance: "Apariencia"
-        case .exclusions: "Exclusiones"
-        case .snippets: "Snippets"
-        case .about: "Acerca de"
+        case .general: String(localized: "General")
+        case .appearance: String(localized: "Appearance")
+        case .exclusions: String(localized: "Exclusions")
+        case .snippets: String(localized: "Snippets")
+        case .about: String(localized: "About")
         }
     }
 
@@ -43,6 +43,8 @@ final class SettingsRouter {
 }
 
 final class SettingsWindowController: NSObject, NSWindowDelegate {
+    static let minSize = NSSize(width: 760, height: 520)
+
     private var window: NSWindow?
     let router = SettingsRouter()
 
@@ -53,11 +55,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                 contentRect: NSRect(x: 0, y: 0, width: 880, height: 600),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                 backing: .buffered, defer: false)
-            window.title = "Ajustes de Prism"
-            window.titlebarAppearsTransparent = true
+            window.title = String(localized: "Prism Settings")
+            // A real toolbar lets the system place the pane title in the title bar, inset the
+            // content below it and draw the Liquid Glass scroll-edge effect when panes scroll.
+            let toolbar = NSToolbar(identifier: "PrismSettingsToolbar")
+            toolbar.displayMode = .iconOnly
+            window.toolbar = toolbar
             window.toolbarStyle = .unified
             window.isReleasedWhenClosed = false
-            window.minSize = NSSize(width: 760, height: 520)
+            window.contentMinSize = Self.minSize
             window.contentViewController = NSHostingController(rootView: SettingsView(router: router))
             window.setContentSize(NSSize(width: 880, height: 600))
             window.center()
@@ -67,10 +73,16 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
+        AccessibilityStatus.shared.setSettingsVisible(true)
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        AccessibilityStatus.shared.setSettingsVisible(true)
     }
 
     func windowWillClose(_ notification: Notification) {
-        // Al cerrar Ajustes, la app vuelve a quedar en segundo plano.
+        AccessibilityStatus.shared.setSettingsVisible(false)
+        // Closing Settings sends the app back to the background.
         NSApp.hide(nil)
     }
 }

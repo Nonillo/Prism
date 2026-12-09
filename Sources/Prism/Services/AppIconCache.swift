@@ -1,6 +1,6 @@
 import AppKit
 
-/// Caché de iconos de apps por bundle id.
+/// App icon cache keyed by bundle id.
 final class AppIconCache {
     static let shared = AppIconCache()
     private var cache: [String: NSImage] = [:]

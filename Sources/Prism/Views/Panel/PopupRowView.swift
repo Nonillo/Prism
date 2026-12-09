@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Fila de una sola línea (~28 pt), al estilo de un menú nativo.
+/// Single-line row (~28 pt), styled like a native menu.
 struct PopupRowView: View {
     let row: PopupRow
     let isSelected: Bool
@@ -34,7 +34,7 @@ struct PopupRowView: View {
         .contentShape(Rectangle())
     }
 
-    // MARK: Icono
+    // MARK: Icon
 
     @ViewBuilder
     private var icon: some View {
@@ -99,15 +99,15 @@ struct PopupRowView: View {
             .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(tint))
     }
 
-    // MARK: Título
+    // MARK: Title
 
     @ViewBuilder
     private var title: some View {
         switch row {
         case .group(_, let title, _, _):
-            Text(title).font(.system(size: 13)).foregroundStyle(primary)
+            Text(verbatim: title).font(.system(size: 13)).foregroundStyle(primary)
         case .folder(let folder, _):
-            Text(folder.name.isEmpty ? "Sin nombre" : folder.name)
+            Text(folder.name.isEmpty ? String(localized: "Untitled") : folder.name)
                 .font(.system(size: 13)).foregroundStyle(primary).lineLimit(1)
         case .entry(let entry, _, _):
             Text(singleLine(entry))
@@ -131,7 +131,7 @@ struct PopupRowView: View {
         case .snippet(let snippet): raw = snippet.title.isEmpty ? snippet.content : snippet.title
         case .clip(let item):
             switch item.kind {
-            case .image: raw = "Imagen \(item.imageWidth)×\(item.imageHeight)"
+            case .image: raw = String(localized: "Image \(item.imageWidth)×\(item.imageHeight)")
             case .file: raw = item.menuTitle
             case .color: raw = item.colorHex ?? ""
             case .link:
@@ -147,11 +147,11 @@ struct PopupRowView: View {
             .joined(separator: " ⏎ ")
     }
 
-    // MARK: Lado derecho
+    // MARK: Trailing side
 
     @ViewBuilder
     private func disclosure(count: Int, expanded: Bool) -> some View {
-        Text("\(count)")
+        Text(verbatim: "\(count)")
             .font(.system(size: 10, weight: .medium, design: .rounded))
             .foregroundStyle(secondary)
         Image(systemName: "chevron.right")
@@ -183,7 +183,7 @@ struct PopupRowView: View {
                 }
             }
             if let shortcut {
-                Text("\(shortcut)")
+                Text(verbatim: "\(shortcut)")
                     .font(.system(size: 10, weight: .semibold, design: .rounded))
                     .foregroundStyle(secondary)
                     .frame(width: 16, height: 16)

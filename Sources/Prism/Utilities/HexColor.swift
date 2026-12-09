@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum HexColor {
-    /// Devuelve "#RRGGBB" en mayúsculas si el texto es un color hex (#RGB o #RRGGBB).
+    /// Returns uppercase "#RRGGBB" if the text is a hex color (#RGB or #RRGGBB).
     static func normalized(_ string: String) -> String? {
         guard string.hasPrefix("#") else { return nil }
         let hex = String(string.dropFirst())
@@ -47,7 +47,7 @@ enum HexColor {
         return "hsl(\(Int(h * 360)), \(Int(s * 100))%, \(Int(l * 100))%)"
     }
 
-    /// ¿El color es claro? (para elegir contraste del texto).
+    /// Is the color light? (used to pick a contrasting text color).
     static func isLight(_ hex: String) -> Bool {
         guard let c = components(hex) else { return false }
         return (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) > 0.6

@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Icono de la app de origen.
+/// Icon of the source app.
 struct SourceAppIcon: View {
     let bundleID: String?
     var size: CGFloat = 14

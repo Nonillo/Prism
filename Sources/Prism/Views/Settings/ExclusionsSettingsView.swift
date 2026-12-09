@@ -8,21 +8,21 @@ struct ExclusionsSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            SettingsHeader(symbol: "hand.raised.fill", tint: .red, title: "Apps excluidas",
-                           subtitle: "Prism no guardará nada de lo que copies en estas apps.")
+            SettingsHeader(symbol: "hand.raised.fill", tint: .red, title: "Excluded Apps",
+                           subtitle: "Prism won’t save anything you copy in these apps.")
 
             List(selection: $selection) {
                 ForEach(prefs.excludedApps) { app in
                     HStack(spacing: 12) {
                         SourceAppIcon(bundleID: app.bundleID, size: 28)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(app.name).font(.system(size: 13, weight: .medium))
-                            Text(app.bundleID).font(.system(size: 11, design: .monospaced))
+                            Text(verbatim: app.name).font(.system(size: 13, weight: .medium))
+                            Text(verbatim: app.bundleID).font(.system(size: 11, design: .monospaced))
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
                         if NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleID) == nil {
-                            Text("No instalada")
+                            Text("Not installed")
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 6).padding(.vertical, 2)
@@ -32,7 +32,7 @@ struct ExclusionsSettingsView: View {
                     .padding(.vertical, 3)
                     .tag(app.bundleID)
                     .contextMenu {
-                        Button("Quitar", role: .destructive) { remove([app.bundleID]) }
+                        Button("Remove", role: .destructive) { remove([app.bundleID]) }
                     }
                 }
                 .onDelete { offsets in
@@ -49,21 +49,21 @@ struct ExclusionsSettingsView: View {
             HStack {
                 GlassEffectContainer(spacing: 6) {
                     HStack(spacing: 6) {
-                        Button { addApp() } label: { Label("Añadir app…", systemImage: "plus") }
+                        Button { addApp() } label: { Label("Add App…", systemImage: "plus") }
                             .buttonStyle(.glass)
-                        Button { remove(selection) } label: { Label("Quitar", systemImage: "minus") }
+                        Button { remove(selection) } label: { Label("Remove", systemImage: "minus") }
                             .buttonStyle(.glass)
                             .disabled(selection.isEmpty)
                     }
                 }
                 Spacer()
-                Button("Restaurar predeterminadas") {
+                Button("Restore Defaults") {
                     withAnimation { prefs.excludedApps = Preferences.defaultExcludedApps }
                 }
                 .buttonStyle(.link)
             }
 
-            Text("También se ignoran automáticamente los contenidos marcados como ocultos o temporales (p. ej., contraseñas de gestores compatibles).")
+            Text("Content marked as concealed or transient (e.g. passwords from compatible password managers) is also ignored automatically.")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
         }
@@ -77,8 +77,8 @@ struct ExclusionsSettingsView: View {
 
     private func addApp() {
         let panel = NSOpenPanel()
-        panel.title = "Elige una app para excluir"
-        panel.prompt = "Excluir"
+        panel.title = String(localized: "Choose an app to exclude")
+        panel.prompt = String(localized: "Exclude")
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = true
         panel.directoryURL = URL(fileURLWithPath: "/Applications")

@@ -10,24 +10,27 @@ permissions:
 
 jobs:
   build:
-    # Imagen con Xcode 27 (SDK de macOS 26+ necesario para Liquid Glass).
+    # Image with Xcode 27 (the macOS 26+ SDK is required for Liquid Glass).
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v5
 
-      - name: Seleccionar Xcode 27.2
+      - name: Select Xcode 27.2
         run: |
           sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
           swift --version
 
-      - name: Compilar
+      - name: Build
         run: swift build -c release
+
+      - name: Check localizations
+        run: ./scripts/check-localizations.sh
 
       - name: Tests
         run: |
           if [ -d Tests ]; then
             swift test
           else
-            echo "No hay tests todavía."
+            echo "No tests yet."
           fi

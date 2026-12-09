@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Panel flotante no activador (como un menú contextual).
+/// Non-activating floating panel (like a context menu).
 final class PrismPanel: NSPanel {
     init(size: NSSize, interactive: Bool = true) {
         super.init(contentRect: NSRect(origin: .zero, size: size),
@@ -78,14 +78,14 @@ final class PanelController {
         panel.orderOut(nil)
     }
 
-    // MARK: - Posición y tamaño
+    // MARK: - Position and size
 
     private func visibleFrame(for point: NSPoint) -> NSRect {
         let screen = NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) } ?? NSScreen.main
         return screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
     }
 
-    /// Coloca la esquina superior izquierda en el cursor, dentro de la pantalla visible.
+    /// Puts the top-left corner at the cursor, inside the visible screen area.
     private func positionAtMouse() {
         let mouse = NSEvent.mouseLocation
         let height = PanelViewModel.preferredHeight(for: viewModel.rows)
@@ -104,7 +104,7 @@ final class PanelController {
         return frame
     }
 
-    /// Ajusta la altura manteniendo fijo el borde superior.
+    /// Adjusts the height while keeping the top edge fixed.
     func updateHeight(_ height: CGFloat) {
         guard panel.isVisible, abs(panel.frame.height - height) > 0.5 else { return }
         var frame = panel.frame
@@ -116,13 +116,13 @@ final class PanelController {
         selectedFrameChanged()
     }
 
-    // MARK: - Vista previa flotante
+    // MARK: - Floating preview
 
     func selectionChanged() {
         previewTask?.cancel()
         guard panel.isVisible else { return }
         if preview.isVisible {
-            // Ya visible: actualizar casi al instante para que la navegación sea fluida.
+            // Already visible: update almost instantly so navigation feels fluid.
             previewTask = Task {
                 try? await Task.sleep(for: .milliseconds(60))
                 guard !Task.isCancelled else { return }
@@ -149,13 +149,13 @@ final class PanelController {
     private func showPreview() {
         guard panel.isVisible, let entry = viewModel.selectedEntry else { preview.hide(); return }
         let rowFrame = viewModel.selectedRowFrame
-        // Convertir de coordenadas de ventana (arriba-izquierda) a pantalla.
+        // Convert from window coordinates (top-left) to screen coordinates.
         let rowTop = panel.frame.maxY - rowFrame.minY
         preview.show(entry: entry, besides: panel.frame, rowTop: rowTop,
                      visible: visibleFrame(for: NSPoint(x: panel.frame.midX, y: panel.frame.midY)))
     }
 
-    // MARK: - Pegado
+    // MARK: - Pasting
 
     func paste(_ entry: PanelEntry) {
         switch entry {
@@ -170,7 +170,7 @@ final class PanelController {
         PasteService.pasteIntoFrontApp(previousApp: target)
     }
 
-    // MARK: - Teclado
+    // MARK: - Keyboard
 
     private func installKeyMonitor() {
         guard keyMonitor == nil else { return }
@@ -205,7 +205,7 @@ final class PanelController {
         case 51 where command: viewModel.deleteSelected(); return true // ⌘⌫
         case 123 where command: viewModel.cycleFilter(-1); return true // ⌘←
         case 124 where command: viewModel.cycleFilter(1); return true  // ⌘→
-        case 124: return viewModel.expandSelected()   // → (si no, mueve el cursor del buscador)
+        case 124: return viewModel.expandSelected()   // → (otherwise moves the search field cursor)
         case 123: return viewModel.collapseSelected() // ←
         default: break
         }

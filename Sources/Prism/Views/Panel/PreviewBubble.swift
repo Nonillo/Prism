@@ -2,17 +2,17 @@ import AppKit
 import SwiftUI
 import Observation
 
-/// Estado observable de la animación de entrada.
-/// (El contenido se pasa por `rootView` para que la medición sea síncrona.)
+/// Observable state for the appear animation.
+/// (The content is passed through `rootView` so measuring is synchronous.)
 @Observable
 final class PreviewBubbleModel {
     var isShown = false
 }
 
-/// Burbuja de vista previa junto al menú emergente (no recibe clics).
+/// Preview bubble next to the popup menu (doesn't receive clicks).
 ///
-/// El tamaño de la ventana se calcula SIEMPRE a partir del contenido SwiftUI con
-/// `NSHostingController.sizeThatFits(in:)` (ancho fijo, alto libre) antes de mostrarla.
+/// The window size is ALWAYS computed from the SwiftUI content with
+/// `NSHostingController.sizeThatFits(in:)` (fixed width, free height) before showing it.
 final class PreviewBubbleController {
     static let width: CGFloat = 272
     static let gap: CGFloat = 8
@@ -27,7 +27,7 @@ final class PreviewBubbleController {
 
     init() {
         hosting = NSHostingController(rootView: PreviewBubbleRoot(entry: nil, model: model))
-        // Nosotros fijamos el tamaño de la ventana; el controlador no debe redimensionarla.
+        // We set the window size ourselves; the controller must not resize it.
         hosting.sizingOptions = []
         panel.contentViewController = hosting
         panel.level = .popUpMenu
@@ -36,20 +36,20 @@ final class PreviewBubbleController {
         panel.hasShadow = true
     }
 
-    /// Tamaño real que necesita el contenido actual con el ancho fijo.
+    /// Actual size the current content needs at the fixed width.
     private func measuredSize() -> NSSize {
         let fit = hosting.sizeThatFits(in: NSSize(width: Self.width, height: 10_000))
         return NSSize(width: Self.width, height: min(ceil(fit.height), Self.maxHeight))
     }
 
     /// - Parameters:
-    ///   - anchor: marco del menú emergente (pantalla).
-    ///   - rowTop: borde superior de la fila seleccionada (coordenadas de pantalla).
+    ///   - anchor: frame of the popup menu (screen).
+    ///   - rowTop: top edge of the selected row (screen coordinates).
     func show(entry: PanelEntry, besides anchor: NSRect, rowTop: CGFloat, visible: NSRect) {
         let wasVisible = panel.isVisible
         if !wasVisible { model.isShown = false }
-        // Asignar rootView actualiza el contenido de forma síncrona, así la medición
-        // corresponde al elemento nuevo (no al anterior).
+        // Assigning rootView updates the content synchronously, so the measurement
+        // matches the new item (not the previous one).
         hosting.rootView = PreviewBubbleRoot(entry: entry, model: model)
 
         let size = measuredSize()
@@ -86,7 +86,7 @@ final class PreviewBubbleController {
         panel.orderOut(nil)
     }
 
-    /// Comprobación de depuración: la ventana debe medir exactamente lo que pide el contenido.
+    /// Debug check: the window must be exactly the size the content asks for.
     private static func debugCheck(panel: NSPanel, measured: NSSize, hosting: NSHostingController<PreviewBubbleRoot>) {
         let content = panel.contentView?.frame.size ?? .zero
         let fitting = hosting.view.fittingSize
@@ -94,7 +94,7 @@ final class PreviewBubbleController {
             && abs(content.height - measured.height) < 0.5
             && abs(content.width - measured.width) < 0.5
         NSLog("Prism bubble: panel=\(panel.frame.size) content=\(content) measured=\(measured) fitting=\(fitting) \(ok ? "OK" : "MISMATCH")")
-        assert(ok, "El tamaño de la burbuja no coincide con su contenido")
+        assert(ok, "Bubble size doesn't match its content")
     }
 }
 
@@ -113,7 +113,7 @@ struct PreviewBubbleRoot: View {
     }
 }
 
-/// Contenido de la burbuja: compacto, alineado a la izquierda y anclado arriba.
+/// Bubble content: compact, left-aligned and anchored to the top.
 struct PreviewBubbleView: View {
     let entry: PanelEntry
 
@@ -135,7 +135,7 @@ struct PreviewBubbleView: View {
         .tint(Preferences.shared.accent.color)
     }
 
-    // MARK: Cabecera
+    // MARK: Header
 
     private var header: some View {
         HStack(spacing: 5) {
@@ -153,9 +153,9 @@ struct PreviewBubbleView: View {
                 Text(RelativeTime.string(for: item.lastUsedAt))
             case .snippet(let snippet):
                 Image(systemName: snippet.folder?.symbol ?? "folder")
-                Text(snippet.folder?.name ?? "Snippets").lineLimit(1)
+                Text(snippet.folder?.name ?? String(localized: "Snippets")).lineLimit(1)
                 Spacer(minLength: 6)
-                Text("\(snippet.content.count) caracteres")
+                Text("\(snippet.content.count) characters")
             }
         }
         .font(.system(size: 11))
@@ -163,14 +163,14 @@ struct PreviewBubbleView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: Cuerpo
+    // MARK: Body
 
     @ViewBuilder
     private var content: some View {
         switch entry {
         case .snippet(let snippet):
             VStack(alignment: .leading, spacing: 4) {
-                Text(snippet.title.isEmpty ? "Sin título" : snippet.title)
+                Text(snippet.title.isEmpty ? String(localized: "Untitled") : snippet.title)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
                 bodyText(snippet.content)
@@ -207,7 +207,7 @@ struct PreviewBubbleView: View {
                 Image(systemName: "globe")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(ClipKind.link.tint)
-                Text(item.url?.host() ?? "Enlace")
+                Text(item.url?.host() ?? String(localized: "Link"))
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
             }
@@ -277,7 +277,7 @@ struct PreviewBubbleView: View {
                 }
             }
             if item.filePaths.count > 4 {
-                Text("y \(item.filePaths.count - 4) más…")
+                Text("and \(item.filePaths.count - 4) more…")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }

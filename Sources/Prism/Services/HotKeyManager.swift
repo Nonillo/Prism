@@ -1,7 +1,7 @@
 import Carbon.HIToolbox
 import AppKit
 
-/// Atajo global mediante `RegisterEventHotKey` (Carbon), sin dependencias externas.
+/// Global shortcut via `RegisterEventHotKey` (Carbon), no external dependencies.
 final class HotKeyManager {
     static let shared = HotKeyManager()
 
@@ -19,7 +19,7 @@ final class HotKeyManager {
         let (keyCode, modifiers) = Self.carbonKeys(for: preset)
         let id = EventHotKeyID(signature: Self.signature, id: 1)
         let status = RegisterEventHotKey(keyCode, modifiers, id, GetApplicationEventTarget(), 0, &hotKeyRef)
-        if status != noErr { NSLog("Prism: no se pudo registrar el atajo (\(status))") }
+        if status != noErr { NSLog("Prism: could not register the hotkey (\(status))") }
     }
 
     func unregister() {
@@ -45,7 +45,7 @@ final class HotKeyManager {
     }
 }
 
-/// Callback C de Carbon. Se ejecuta en el hilo principal.
+/// Carbon C callback. Runs on the main thread.
 private nonisolated func prismHotKeyHandler(_ next: EventHandlerCallRef?, _ event: EventRef?,
                                             _ userData: UnsafeMutableRawPointer?) -> OSStatus {
     MainActor.assumeIsolated {

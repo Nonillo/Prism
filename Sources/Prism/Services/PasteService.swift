@@ -1,20 +1,9 @@
 import AppKit
 import ApplicationServices
 
-/// Escribe elementos en el portapapeles y simula ⌘V en la app anterior.
+/// Writes items to the pasteboard and simulates ⌘V in the previous app.
 enum PasteService {
     static var isTrusted: Bool { AXIsProcessTrusted() }
-
-    static func requestAccessibility() {
-        let key = "AXTrustedCheckOptionPrompt" as CFString
-        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-    }
-
-    static func openAccessibilitySettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(url)
-        }
-    }
 
     static func write(_ item: ClipItem) {
         let pb = NSPasteboard.general
@@ -48,8 +37,8 @@ enum PasteService {
         ClipboardMonitor.shared.ignoreCurrentChange()
     }
 
-    /// Reactiva la app anterior y simula ⌘V si hay permiso de Accesibilidad.
-    /// Devuelve `true` si se pegó automáticamente.
+    /// Reactivates the previous app and simulates ⌘V if Accessibility access is granted.
+    /// Returns `true` if it pasted automatically.
     @discardableResult
     static func pasteIntoFrontApp(previousApp: NSRunningApplication?) -> Bool {
         guard Preferences.shared.autoPaste, isTrusted else { return false }

@@ -4,7 +4,7 @@ import SwiftData
 @Model
 final class SnippetFolder {
     var id: UUID = UUID()
-    var name: String = "Carpeta"
+    var name: String = "Folder"
     var symbol: String = "folder"
     var order: Int = 0
     @Relationship(deleteRule: .cascade, inverse: \Snippet.folder)

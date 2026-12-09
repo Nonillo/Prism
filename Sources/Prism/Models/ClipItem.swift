@@ -1,15 +1,15 @@
 import Foundation
 import SwiftData
 
-/// Elemento del historial del portapapeles.
+/// A clipboard history item.
 @Model
 final class ClipItem {
     var id: UUID = UUID()
-    /// Fecha de la última vez que se copió (determina el orden).
+    /// Last time it was copied (determines ordering).
     var lastUsedAt: Date = Date.now
     var createdAt: Date = Date.now
     var kindRaw: String = ClipKind.text.rawValue
-    /// Texto plano (texto, enlace, color o rutas legibles).
+    /// Plain text (text, link, color or readable paths).
     var text: String?
     @Attribute(.externalStorage) var rtfData: Data?
     @Attribute(.externalStorage) var imageData: Data?
@@ -17,7 +17,7 @@ final class ClipItem {
     @Attribute(.externalStorage) var thumbnailData: Data?
     var imageWidth: Int = 0
     var imageHeight: Int = 0
-    /// Rutas de archivo separadas por salto de línea.
+    /// Newline-separated file paths.
     var filePathsRaw: String?
     var colorHex: String?
     var sourceBundleID: String?
@@ -48,23 +48,25 @@ final class ClipItem {
         return URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    /// Texto usado para búsqueda.
+    /// Text used for searching.
     var searchableText: String {
         var parts: [String] = []
         if let text { parts.append(text) }
         if kind == .file { parts.append(contentsOf: filePaths.map { ($0 as NSString).lastPathComponent }) }
         if let sourceAppName { parts.append(sourceAppName) }
-        if kind == .image { parts.append("imagen") }
+        if kind == .image { parts.append(String(localized: "image")) }
         return parts.joined(separator: " ")
     }
 
-    /// Título corto para menús.
+    /// Short title for menus.
     var menuTitle: String {
         switch kind {
-        case .image: return "Imagen \(imageWidth)×\(imageHeight)"
+        case .image: return String(localized: "Image \(imageWidth)×\(imageHeight)")
         case .file:
             let names = filePaths.map { ($0 as NSString).lastPathComponent }
-            return names.count > 1 ? "\(names[0]) y \(names.count - 1) más" : (names.first ?? "Archivo")
+            return names.count > 1
+                ? String(localized: "\(names[0]) and \(names.count - 1) more")
+                : (names.first ?? String(localized: "File"))
         default:
             let single = (text ?? "")
                 .replacingOccurrences(of: "\n", with: " ")

@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return true
     }
 
-    // MARK: - Atajo
+    // MARK: - Hotkey
 
     func registerHotKey() {
         HotKeyManager.shared.register(prefs.hotKey) { [weak self] in
@@ -45,47 +45,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.update()
     }
 
-    // MARK: - Menú principal (necesario para ⌘C/⌘V/⌘Z en campos de texto)
+    // MARK: - Main menu (needed for ⌘C/⌘V/⌘Z in text fields)
 
     private func setupMainMenu() {
         let main = NSMenu()
 
         let appItem = NSMenuItem()
         let appMenu = NSMenu(title: "Prism")
-        let settings = NSMenuItem(title: "Ajustes…", action: #selector(openSettingsAction), keyEquivalent: ",")
+        let settings = NSMenuItem(title: String(localized: "Settings…"), action: #selector(openSettingsAction), keyEquivalent: ",")
         settings.target = self
         appMenu.addItem(settings)
         appMenu.addItem(.separator())
-        appMenu.addItem(NSMenuItem(title: "Ocultar Prism", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
-        appMenu.addItem(NSMenuItem(title: "Salir de Prism", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appMenu.addItem(NSMenuItem(title: String(localized: "Hide Prism"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+        appMenu.addItem(NSMenuItem(title: String(localized: "Quit Prism"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
         main.addItem(appItem)
 
         let editItem = NSMenuItem()
-        let editMenu = NSMenu(title: "Edición")
-        editMenu.addItem(NSMenuItem(title: "Deshacer", action: Selector(("undo:")), keyEquivalent: "z"))
-        let redo = NSMenuItem(title: "Rehacer", action: Selector(("redo:")), keyEquivalent: "z")
+        let editMenu = NSMenu(title: String(localized: "Edit"))
+        editMenu.addItem(NSMenuItem(title: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z"))
+        let redo = NSMenuItem(title: String(localized: "Redo"), action: Selector(("redo:")), keyEquivalent: "z")
         redo.keyEquivalentModifierMask = [.command, .shift]
         editMenu.addItem(redo)
         editMenu.addItem(.separator())
-        editMenu.addItem(NSMenuItem(title: "Cortar", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
-        editMenu.addItem(NSMenuItem(title: "Copiar", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
-        editMenu.addItem(NSMenuItem(title: "Pegar", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
-        editMenu.addItem(NSMenuItem(title: "Seleccionar todo", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editMenu.addItem(NSMenuItem(title: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        editMenu.addItem(NSMenuItem(title: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        editMenu.addItem(NSMenuItem(title: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        editMenu.addItem(NSMenuItem(title: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
         editItem.submenu = editMenu
         main.addItem(editItem)
 
         let windowItem = NSMenuItem()
-        let windowMenu = NSMenu(title: "Ventana")
-        windowMenu.addItem(NSMenuItem(title: "Cerrar", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
-        windowMenu.addItem(NSMenuItem(title: "Minimizar", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
+        let windowMenu = NSMenu(title: String(localized: "Window"))
+        windowMenu.addItem(NSMenuItem(title: String(localized: "Close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        windowMenu.addItem(NSMenuItem(title: String(localized: "Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
         windowItem.submenu = windowMenu
         main.addItem(windowItem)
 
         NSApp.mainMenu = main
     }
 
-    // MARK: - Barra de menús
+    // MARK: - Menu bar
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -110,11 +110,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         let recent = Array(store.items.prefix(10))
         if recent.isEmpty {
-            let empty = NSMenuItem(title: "El historial está vacío", action: nil, keyEquivalent: "")
+            let empty = NSMenuItem(title: String(localized: "History is empty"), action: nil, keyEquivalent: "")
             empty.isEnabled = false
             menu.addItem(empty)
         } else {
-            menu.addItem(NSMenuItem.sectionHeader(title: "Recientes"))
+            menu.addItem(NSMenuItem.sectionHeader(title: String(localized: "Recent")))
             for (index, item) in recent.enumerated() {
                 let title = item.menuTitle.isEmpty ? item.kind.label : item.menuTitle
                 let menuItem = NSMenuItem(title: title, action: #selector(pasteRecent(_:)),
@@ -123,7 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 menuItem.target = self
                 menuItem.representedObject = item.id
                 menuItem.image = StatusIcon.menuImage(for: item)
-                if item.isPinned { menuItem.state = .on; menuItem.onStateImage = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: "Fijado") }
+                if item.isPinned { menuItem.state = .on; menuItem.onStateImage = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: String(localized: "Pinned")) }
                 menuItem.toolTip = item.text.map { String($0.prefix(400)) }
                 menu.addItem(menuItem)
             }
@@ -131,28 +131,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        let open = NSMenuItem(title: "Abrir Prism", action: #selector(openPanel), keyEquivalent: "")
+        let open = NSMenuItem(title: String(localized: "Open Prism"), action: #selector(openPanel), keyEquivalent: "")
         open.target = self
         open.image = NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: nil)
         let hotkeyHint = prefs.hotKey.display
-        open.attributedTitle = attributedTitle("Abrir Prism", hint: hotkeyHint)
+        open.attributedTitle = attributedTitle(open.title, hint: hotkeyHint)
         menu.addItem(open)
 
-        let settings = NSMenuItem(title: "Ajustes…", action: #selector(openSettingsAction), keyEquivalent: ",")
+        let settings = NSMenuItem(title: String(localized: "Settings…"), action: #selector(openSettingsAction), keyEquivalent: ",")
         settings.target = self
         settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
         menu.addItem(settings)
 
         menu.addItem(.separator())
 
-        let pause = NSMenuItem(title: prefs.isPaused ? "Reanudar captura" : "Pausar captura",
+        let pause = NSMenuItem(title: prefs.isPaused ? String(localized: "Resume Capture") : String(localized: "Pause Capture"),
                                action: #selector(togglePause), keyEquivalent: "")
         pause.target = self
         pause.image = NSImage(systemSymbolName: prefs.isPaused ? "play.circle" : "pause.circle",
                               accessibilityDescription: nil)
         menu.addItem(pause)
 
-        let clear = NSMenuItem(title: "Borrar historial…", action: #selector(clearHistory), keyEquivalent: "")
+        let clear = NSMenuItem(title: String(localized: "Clear History…"), action: #selector(clearHistory), keyEquivalent: "")
         clear.target = self
         clear.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
         clear.isEnabled = store.items.contains { !$0.isPinned }
@@ -160,7 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        let quit = NSMenuItem(title: "Salir de Prism", action: #selector(quit), keyEquivalent: "q")
+        let quit = NSMenuItem(title: String(localized: "Quit Prism"), action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
     }
@@ -174,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return result
     }
 
-    // MARK: - Acciones
+    // MARK: - Actions
 
     @objc private func pasteRecent(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? UUID,
@@ -186,7 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openPanel() {
-        // Esperar a que el menú se cierre antes de mostrar el panel.
+        // Wait for the menu to close before showing the popup.
         Task {
             try? await Task.sleep(for: .milliseconds(50))
             panelController.show()
@@ -208,11 +208,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func clearHistory() {
         NSApp.activate()
         let alert = NSAlert()
-        alert.messageText = "¿Borrar el historial?"
-        alert.informativeText = "Se eliminarán todos los elementos excepto los fijados. Esta acción no se puede deshacer."
+        alert.messageText = String(localized: "Clear the history?")
+        alert.informativeText = String(localized: "All items except pinned ones will be removed. This can’t be undone.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Borrar")
-        alert.addButton(withTitle: "Cancelar")
+        alert.addButton(withTitle: String(localized: "Clear"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.buttons.first?.hasDestructiveAction = true
         if alert.runModal() == .alertFirstButtonReturn {
             store.clearHistory()
@@ -224,7 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-/// Cabecera del menú de la barra con estado.
+/// Menu bar menu header showing the capture status.
 enum MenuHeaderView {
     static func make(paused: Bool, count: Int) -> NSView {
         let view = NSHostingView(rootView: MenuHeader(paused: paused, count: count))
@@ -242,11 +242,13 @@ enum MenuHeaderView {
                     .resizable()
                     .frame(width: 26, height: 26)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Prism").font(.system(size: 13, weight: .semibold))
+                    Text(verbatim: "Prism").font(.system(size: 13, weight: .semibold))
                     HStack(spacing: 4) {
                         Circle().fill(paused ? Color.orange : Color.green).frame(width: 6, height: 6)
-                        Text(paused ? "Captura en pausa" : "Capturando · \(count) elementos")
-                            .font(.system(size: 11))
+                        Group {
+                            if paused { Text("Capture paused") } else { Text("Capturing · \(count) items") }
+                        }
+                        .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
                 }

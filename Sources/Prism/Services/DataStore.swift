@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 import Observation
 
-/// Contenedor de SwiftData y operaciones sobre historial y snippets.
+/// SwiftData container plus history and snippet operations.
 @Observable
 final class DataStore {
     static let shared = DataStore()
@@ -10,10 +10,10 @@ final class DataStore {
     let container: ModelContainer
     var context: ModelContext { container.mainContext }
 
-    /// Historial ordenado (más reciente primero).
+    /// History, most recent first.
     private(set) var items: [ClipItem] = []
     private(set) var folders: [SnippetFolder] = []
-    /// Se incrementa con cada cambio en snippets para refrescar vistas.
+    /// Bumped on every snippet change so views refresh.
     private(set) var snippetRevision = 0
 
     private init() {
@@ -24,7 +24,7 @@ final class DataStore {
         do {
             container = try ModelContainer(for: schema, configurations: [config])
         } catch {
-            NSLog("Prism: no se pudo abrir el almacén persistente (\(error)); usando memoria.")
+            NSLog("Prism: could not open the persistent store (\(error)); falling back to memory.")
             let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
             // swiftlint:disable:next force_try
             container = try! ModelContainer(for: schema, configurations: [memory])
@@ -35,14 +35,14 @@ final class DataStore {
         seedSnippetsIfNeeded()
     }
 
-    // MARK: - Historial
+    // MARK: - History
 
     func reloadItems() {
         let descriptor = FetchDescriptor<ClipItem>(sortBy: [SortDescriptor(\.lastUsedAt, order: .reverse)])
         items = (try? context.fetch(descriptor)) ?? []
     }
 
-    /// Inserta un elemento nuevo o, si ya existe (mismo hash), lo mueve arriba.
+    /// Inserts a new item or, if it already exists (same hash), moves it to the top.
     func record(_ capture: CapturedClip) {
         if let existing = items.first(where: { $0.contentHash == capture.hash }) {
             existing.lastUsedAt = .now
@@ -91,7 +91,7 @@ final class DataStore {
         reloadItems()
     }
 
-    /// Borra el historial conservando los elementos fijados.
+    /// Clears the history, keeping pinned items.
     func clearHistory() {
         for item in items where !item.isPinned { context.delete(item) }
         save()
@@ -116,7 +116,7 @@ final class DataStore {
     }
 
     @discardableResult
-    func addFolder(name: String = "Nueva carpeta") -> SnippetFolder {
+    func addFolder(name: String = String(localized: "New folder")) -> SnippetFolder {
         let folder = SnippetFolder(name: name, order: (folders.map(\.order).max() ?? -1) + 1)
         context.insert(folder)
         save()
@@ -132,7 +132,7 @@ final class DataStore {
 
     @discardableResult
     func addSnippet(to folder: SnippetFolder) -> Snippet {
-        let snippet = Snippet(title: "Nuevo snippet", content: "",
+        let snippet = Snippet(title: String(localized: "New snippet"), content: "",
                               order: (folder.snippets.map(\.order).max() ?? -1) + 1)
         context.insert(snippet)
         snippet.folder = folder
@@ -155,12 +155,18 @@ final class DataStore {
     private func seedSnippetsIfNeeded() {
         guard folders.isEmpty, !UserDefaults.standard.bool(forKey: "seededSnippets") else { return }
         UserDefaults.standard.set(true, forKey: "seededSnippets")
-        let general = SnippetFolder(name: "General", symbol: "star", order: 0)
+        // Sample snippets are created once, in the UI language active at first launch.
+        let general = SnippetFolder(name: String(localized: "General"),
+                                    symbol: "star", order: 0)
         context.insert(general)
         let samples = [
-            ("Saludo", "¡Hola! Gracias por escribir. Te respondo en cuanto pueda."),
-            ("Firma de correo", "Un saludo,\n—\nTu nombre\nTu puesto · Tu empresa"),
-            ("Dirección", "Calle Ejemplo 123, 28001 Madrid")
+            (String(localized: "Greeting", comment: "Sample snippet title"),
+             String(localized: "Hi! Thanks for reaching out. I'll get back to you as soon as I can.",
+                    comment: "Sample snippet content")),
+            (String(localized: "Email signature", comment: "Sample snippet title"),
+             String(localized: "Best regards,\n—\nYour name\nYour role · Your company", comment: "Sample snippet content")),
+            (String(localized: "Address", comment: "Sample snippet title"),
+             String(localized: "123 Example Street, Springfield 12345", comment: "Sample snippet content"))
         ]
         for (index, sample) in samples.enumerated() {
             let snippet = Snippet(title: sample.0, content: sample.1, order: index)
@@ -172,6 +178,6 @@ final class DataStore {
     }
 
     func save() {
-        do { try context.save() } catch { NSLog("Prism: error al guardar: \(error)") }
+        do { try context.save() } catch { NSLog("Prism: failed to save: \(error)") }
     }
 }

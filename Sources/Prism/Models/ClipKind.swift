@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tipo de contenido capturado del portapapeles.
+/// Kind of content captured from the clipboard.
 enum ClipKind: String, CaseIterable, Codable, Sendable {
     case text
     case richText
@@ -11,12 +11,12 @@ enum ClipKind: String, CaseIterable, Codable, Sendable {
 
     var label: String {
         switch self {
-        case .text: "Texto"
-        case .richText: "Texto enriquecido"
-        case .link: "Enlace"
-        case .image: "Imagen"
-        case .color: "Color"
-        case .file: "Archivo"
+        case .text: String(localized: "Text")
+        case .richText: String(localized: "Rich text")
+        case .link: String(localized: "Link")
+        case .image: String(localized: "Image")
+        case .color: String(localized: "Color")
+        case .file: String(localized: "File")
         }
     }
 
@@ -43,7 +43,7 @@ enum ClipKind: String, CaseIterable, Codable, Sendable {
     }
 }
 
-/// Filtros del panel.
+/// Popup filters.
 enum ClipFilter: String, CaseIterable, Identifiable, Sendable {
     case all, text, images, links, colors, files, pinned
 
@@ -51,13 +51,13 @@ enum ClipFilter: String, CaseIterable, Identifiable, Sendable {
 
     var label: String {
         switch self {
-        case .all: "Todo"
-        case .text: "Texto"
-        case .images: "Imágenes"
-        case .links: "Enlaces"
-        case .colors: "Colores"
-        case .files: "Archivos"
-        case .pinned: "Fijados"
+        case .all: String(localized: "All")
+        case .text: String(localized: "Text")
+        case .images: String(localized: "Images")
+        case .links: String(localized: "Links")
+        case .colors: String(localized: "Colors")
+        case .files: String(localized: "Files")
+        case .pinned: String(localized: "Pinned")
         }
     }
 

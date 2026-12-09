@@ -1,25 +1,25 @@
 import AppKit
 import Observation
 
-/// Comprobación manual de actualizaciones a partir de un JSON publicado en una URL.
+/// Manual update check against a JSON document published at a URL.
 ///
-/// Acepta dos formatos (se detectan automáticamente, ver README):
-/// - Propio: `{ "version": "1.1.0", "url": "https://…/Prism-1.1.0.dmg", "notes": "Novedades…" }`
-/// - API de GitHub `releases/latest`: `tag_name`, `html_url`, `body`, `assets[].browser_download_url`.
+/// Two formats are accepted (detected automatically, see README):
+/// - Custom: `{ "version": "1.1.0", "url": "https://…/Prism-1.1.0.dmg", "notes": "What's new…" }`
+/// - GitHub API `releases/latest`: `tag_name`, `html_url`, `body`, `assets[].browser_download_url`.
 ///
-/// Solo está activa si `PrismUpdateFeedURL` (Info.plist) contiene una URL.
+/// Only active when `PrismUpdateFeedURL` (Info.plist) contains a URL.
 @Observable
 final class UpdateChecker {
     static let shared = UpdateChecker()
 
-    /// Formato propio.
+    /// Custom format.
     struct Feed: Decodable {
         let version: String
         let url: String
         let notes: String?
     }
 
-    /// Respuesta de `GET /repos/{owner}/{repo}/releases/latest`.
+    /// Response of `GET /repos/{owner}/{repo}/releases/latest`.
     struct GitHubRelease: Decodable {
         struct Asset: Decodable {
             let name: String
@@ -31,7 +31,7 @@ final class UpdateChecker {
         let assets: [Asset]?
     }
 
-    /// Información normalizada de la última versión publicada.
+    /// Normalized info about the latest published version.
     struct LatestRelease: Equatable {
         let version: String
         let url: URL
@@ -78,7 +78,7 @@ final class UpdateChecker {
                 return
             }
             guard let latest = Self.parse(data) else {
-                state = .failed("El archivo de actualizaciones no tiene el formato esperado.")
+                state = .failed(String(localized: "The update feed is not in the expected format."))
                 return
             }
             if Self.compare(latest.version, Self.currentVersion) == .orderedDescending {
@@ -87,19 +87,19 @@ final class UpdateChecker {
                 state = .upToDate
             }
         } catch let error as URLError where error.code == .notConnectedToInternet {
-            state = .failed("Sin conexión a Internet.")
+            state = .failed(String(localized: "No internet connection."))
         } catch {
-            state = .failed("No se pudo comprobar: \(error.localizedDescription)")
+            state = .failed(String(localized: "Couldn’t check for updates: \(error.localizedDescription)"))
         }
     }
 
-    /// Detecta el formato (GitHub o propio) y normaliza.
+    /// Detects the format (GitHub or custom) and normalizes it.
     static func parse(_ data: Data) -> LatestRelease? {
         let decoder = JSONDecoder()
         if let release = try? decoder.decode(GitHubRelease.self, from: data) {
             let version = release.tag_name.hasPrefix("v") || release.tag_name.hasPrefix("V")
                 ? String(release.tag_name.dropFirst()) : release.tag_name
-            // Preferimos el DMG adjunto; si no hay, la página de la release.
+            // Prefer the attached DMG; otherwise fall back to the release page.
             let dmg = release.assets?.first { $0.name.lowercased().hasSuffix(".dmg") }
             guard let url = URL(string: dmg?.browser_download_url ?? release.html_url) else { return nil }
             return LatestRelease(version: version, url: url, notes: release.body)
@@ -113,18 +113,18 @@ final class UpdateChecker {
     private static func message(for response: HTTPURLResponse) -> String {
         switch response.statusCode {
         case 404:
-            return "Todavía no hay ninguna versión publicada."
+            return String(localized: "No version has been published yet.")
         case 403, 429:
             if response.value(forHTTPHeaderField: "X-RateLimit-Remaining") == "0" || response.statusCode == 429 {
-                return "GitHub ha limitado las consultas. Inténtalo de nuevo en un rato."
+                return String(localized: "GitHub is rate-limiting requests. Try again in a while.")
             }
-            return "El servidor rechazó la consulta (\(response.statusCode))."
+            return String(localized: "The server refused the request (\(response.statusCode)).")
         default:
-            return "El servidor respondió \(response.statusCode)."
+            return String(localized: "The server responded with \(response.statusCode).")
         }
     }
 
-    /// Compara versiones numéricas tipo "1.2.10" componente a componente.
+    /// Compares numeric versions like "1.2.10" component by component.
     static func compare(_ lhs: String, _ rhs: String) -> ComparisonResult {
         func parts(_ s: String) -> [Int] {
             s.split(separator: ".").map { Int($0.prefix { $0.isNumber }) ?? 0 }

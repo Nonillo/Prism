@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tecla dibujada (⌘, ↩, esc…).
+/// A drawn key cap (⌘, ↩, esc…).
 struct KeyCap: View {
     let text: String
     var compact = false

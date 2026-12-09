@@ -5,7 +5,7 @@ enum LaunchAtLogin {
 
     static var requiresApproval: Bool { SMAppService.mainApp.status == .requiresApproval }
 
-    /// Devuelve un mensaje de error legible si falla.
+    /// Returns a readable error message on failure.
     static func set(_ enabled: Bool) -> String? {
         do {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
