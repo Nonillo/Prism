@@ -1,79 +1,84 @@
-# Instalar Prism
+# Installing Prism
 
-Prism es un gestor de portapapeles para la barra de menús de macOS. Guarda lo que copias
-(texto, enlaces, imágenes, colores, archivos) y lo vuelves a pegar con **⇧⌘V**.
+Prism is a menu bar clipboard manager for macOS. It keeps what you copy (text, links,
+images, colors, files) so you can paste it again with **⇧⌘V**.
 
-Requisitos: **macOS 26 o posterior** (Mac con Apple silicon).
+Requires **macOS 26 or later** (Apple silicon Mac).
 
-## 1. Copiar la app
+## 1. Copy the app
 
-1. Descarga `Prism-<versión>.dmg` de la página de
-   [Releases](https://github.com/Nonillo/Prism/releases/latest) y ábrelo.
-2. Arrastra **Prism** a la carpeta **Aplicaciones**.
-3. Expulsa el disco «Prism».
+1. Download `Prism-<version>.dmg` from the
+   [Releases](https://github.com/Nonillo/Prism/releases/latest) page and open it.
+2. Drag **Prism** to the **Applications** folder.
+3. Eject the "Prism" disk.
 
-(Si te han pasado el `.zip`, descomprímelo y mueve `Prism.app` a Aplicaciones.)
+(If you were given the `.zip`, unzip it and move `Prism.app` to Applications.)
 
-## 2. Abrirla la primera vez
+## 2. Open it the first time
 
-Prism no está firmada por Apple (es una herramienta interna, sin cuenta de desarrollador),
-así que la primera vez macOS la bloqueará con un aviso del tipo *«No se ha podido
-verificar que Prism no contenga software malicioso»*. Pulsa **Hecho** (no «Trasladar a la
-papelera») y elige **una** de estas dos opciones:
+Prism isn't signed by Apple (it's an internal tool with no developer account), so the
+first time macOS blocks it with a warning like *"Apple could not verify "Prism" is free of
+malware"*. Click **Done** (not "Move to Trash") and pick **one** of these options:
 
-**Opción A — Ajustes del Sistema (recomendada)**
+**Option A — System Settings (recommended)**
 
-1. Abre **Ajustes del Sistema → Privacidad y seguridad**.
-2. Baja hasta la sección **Seguridad**: verás *«Se ha bloqueado el uso de "Prism"…»*.
-3. Pulsa **Abrir igualmente** y confirma con tu contraseña o Touch ID.
-4. Vuelve a abrir Prism desde Aplicaciones y pulsa **Abrir** en el último aviso.
+1. Open **System Settings → Privacy & Security**.
+2. Scroll down to the **Security** section: you'll see *""Prism" was blocked…"*.
+3. Click **Open Anyway** and confirm with your password or Touch ID.
+4. Open Prism again from Applications and click **Open** in the last prompt.
 
-> En las versiones actuales de macOS el truco de *clic derecho → Abrir* ya **no** sirve
-> para esto; usa Ajustes del Sistema o la opción B.
+> On current macOS versions the *right-click → Open* trick **no longer** works for this;
+> use System Settings or option B.
 
-**Opción B — Terminal (una línea)**
+**Option B — Terminal (one line)**
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Prism.app
 ```
 
-Después ábrela normalmente desde Aplicaciones.
+Then open it normally from Applications.
 
-Solo hay que hacerlo una vez por versión.
+You only need to do this once per version.
 
-## 3. Permitir el pegado automático (Accesibilidad)
+## 3. Allow auto-paste (Accessibility)
 
-Para que Prism pegue directamente en la app en la que estás, necesita permiso de
-Accesibilidad:
+To paste straight into the app you're using, Prism needs Accessibility access:
 
-1. En Prism: icono de la barra de menús → **Ajustes… → General → Solicitar permiso**.
-2. En **Ajustes del Sistema → Privacidad y seguridad → Accesibilidad**, activa **Prism**.
+1. In Prism: menu bar icon → **Settings… → General → Grant Access**.
+2. In **System Settings → Privacy & Security → Accessibility**, turn **Prism** on.
 
-Sin este permiso Prism funciona igual, pero solo **copia** el elemento: lo pegas tú con ⌘V.
+Settings › General updates by itself as soon as access is granted and then just shows
+"Auto-paste enabled". Without this permission Prism still works, but it only **copies** the
+item and you paste it yourself with ⌘V.
 
-> Al instalar una versión nueva normalmente se conserva el permiso. Si el pegado
-> automático deja de funcionar tras actualizar, quita Prism de la lista de Accesibilidad
-> (botón −) y vuelve a activarlo.
+> Installing a new version normally keeps the permission. If auto-paste stops working
+> after an update, remove Prism from the Accessibility list (− button) and add it again.
 
-## 4. Uso básico
+## 4. Basic usage
 
-- **⇧⌘V** abre el menú de Prism junto al cursor (se puede cambiar en Ajustes → General).
-- Escribe para buscar · **↑ ↓** para moverte · **↩** para pegar · **⌘1…⌘9 / ⌘0** pegado rápido.
-- **→ / ←** abren y cierran los grupos «11 – 20», «21 – 30» y las carpetas de snippets.
-- **⌘P** fija un elemento (nunca se borra) · **⌘⌫** lo elimina · **esc** cierra.
-- Los snippets (textos guardados) se crean en **Ajustes → Snippets**.
+- **⇧⌘V** opens the Prism menu next to the pointer (configurable in Settings → General).
+- Type to search · **↑ ↓** to move · **↩** to paste · **⌘1…⌘9 / ⌘0** quick paste.
+- **→ / ←** expand and collapse the "11 – 20", "21 – 30"… groups and snippet folders.
+- **⌘P** pins an item (never removed) · **⌘⌫** deletes it · **esc** closes.
+- Snippets (saved texts) are created in **Settings → Snippets**.
 
-## 5. Abrir al iniciar sesión (opcional)
+## 5. Language
 
-**Ajustes → General → «Abrir Prism al iniciar sesión»**. Si macOS lo pide, apruébalo en
-**Ajustes del Sistema → General → Ítems de inicio**.
+Prism follows the macOS language (English or Spanish). To override it, go to
+**Settings → General → Language** and pick System, English or Español; Prism restarts to
+apply it.
 
-## Actualizar
+## 6. Open at login (optional)
 
-Cierra Prism (icono de la barra de menús → Salir), instala la nueva versión igual que en el
-paso 1 (sustituye la anterior) y repite el paso 2. Tu historial y tus ajustes se conservan.
+**Settings → General → "Open Prism at login"**. If macOS asks, approve it in
+**System Settings → General → Login Items**.
 
-## Desinstalar
+## Updating
 
-Borra `/Applications/Prism.app`. Para eliminar también los datos:
+Quit Prism (menu bar icon → Quit Prism), install the new version as in step 1 (replacing
+the old one) and repeat step 2. Your history and settings are kept.
+
+## Uninstalling
+
+Delete `/Applications/Prism.app`. To remove the data as well:
 `~/Library/Application Support/Prism`.

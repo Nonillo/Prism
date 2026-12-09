@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Crea (una sola vez) un certificado autofirmado de firma de código "Prism Local Signing"
-# en el llavero de inicio de sesión. Así la firma de Prism es estable entre compilaciones
-# y macOS conserva el permiso de Accesibilidad tras cada actualización.
+# Creates (once) a self-signed "Prism Local Signing" code-signing certificate in the
+# login keychain. This keeps Prism's signature stable across builds, so macOS keeps the
+# Accessibility permission after every update.
 #
-# Uso: ./scripts/create-signing-cert.sh        (idempotente: si ya existe, no hace nada)
+# Usage: ./scripts/create-signing-cert.sh        (idempotent: does nothing if it already exists)
 set -euo pipefail
 
 NAME="Prism Local Signing"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 
 if security find-certificate -c "$NAME" "$KEYCHAIN" >/dev/null 2>&1; then
-    echo "✓ El certificado «${NAME}» ya existe en el llavero de inicio de sesión."
+    echo "✓ The \"${NAME}\" certificate already exists in the login keychain."
     security find-identity -p codesigning "$KEYCHAIN" | grep "$NAME" || true
     exit 0
 fi
@@ -33,31 +33,31 @@ extendedKeyUsage     = critical, codeSigning
 subjectKeyIdentifier = hash
 CNF
 
-echo "▸ Generando clave y certificado (RSA 2048, 10 años)…"
+echo "▸ Generating key and certificate (RSA 2048, 10 years)…"
 openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -sha256 \
     -config "$TMP/cert.cnf" -keyout "$TMP/key.pem" -out "$TMP/cert.pem" 2>/dev/null
 
-# Contraseña temporal solo para transportar el .p12 hasta el llavero.
+# Temporary password, only used to carry the .p12 into the keychain.
 P12PASS="prism-$(openssl rand -hex 8)"
 openssl pkcs12 -export -inkey "$TMP/key.pem" -in "$TMP/cert.pem" -name "$NAME" \
     -out "$TMP/identity.p12" -passout "pass:$P12PASS" 2>/dev/null
 
-echo "▸ Importando en el llavero de inicio de sesión…"
-# -T: codesign puede usar la clave sin pedir permiso.
+echo "▸ Importing into the login keychain…"
+# -T: codesign may use the key without asking for permission.
 security import "$TMP/identity.p12" -k "$KEYCHAIN" -P "$P12PASS" -f pkcs12 \
     -T /usr/bin/codesign -T /usr/bin/security >/dev/null
 
-echo "✓ Identidad creada:"
+echo "✓ Identity created:"
 security find-identity -p codesigning "$KEYCHAIN" | grep "$NAME" || true
 
 cat <<MSG
 
-Nota: el certificado es autofirmado, así que macOS lo marca como «no fiable»
-(CSSMERR_TP_NOT_TRUSTED). No importa: codesign puede firmar con él igualmente y la
-firma es estable. No hace falta marcarlo como de confianza.
+Note: the certificate is self-signed, so macOS marks it as "not trusted"
+(CSSMERR_TP_NOT_TRUSTED). That's fine: codesign can still sign with it and the
+signature is stable. There's no need to mark it as trusted.
 
-Si al compilar macOS pide la contraseña del llavero para «codesign», elige
-«Permitir siempre», o ejecuta una vez (te pedirá la contraseña de tu Mac):
+If macOS asks for the keychain password for "codesign" while building, choose
+"Always Allow", or run this once (it will ask for your Mac password):
 
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -D "$NAME" -t private "$KEYCHAIN"
 MSG

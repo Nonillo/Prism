@@ -1,4 +1,4 @@
-# Etiquetas de runners alojados que la versión de actionlint aún no conoce.
+# Hosted runner labels that this actionlint version doesn't know yet.
 self-hosted-runner:
   labels:
     - xcode-27

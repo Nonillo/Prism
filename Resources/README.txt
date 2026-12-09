@@ -1,18 +1,18 @@
-PRISM __VERSION__ — Instalación rápida
-=====================================
+PRISM __VERSION__ — Quick install
+=================================
 
-1. Arrastra Prism a la carpeta Aplicaciones (en esta misma ventana).
+1. Drag Prism to the Applications folder (in this same window).
 
-2. Ábrela desde Aplicaciones. La primera vez macOS la bloqueará porque no está
-   firmada por Apple. Pulsa «Hecho» y después:
-     · Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente», o
-     · en Terminal:  xattr -dr com.apple.quarantine /Applications/Prism.app
-   (El clic derecho → Abrir ya no funciona en macOS actuales.)
+2. Open it from Applications. The first time, macOS will block it because it isn't
+   signed by Apple. Click "Done", then either:
+     · System Settings → Privacy & Security → "Open Anyway", or
+     · in Terminal:  xattr -dr com.apple.quarantine /Applications/Prism.app
+   (Right-click → Open no longer works on current macOS versions.)
 
-3. Para el pegado automático: Prism → Ajustes… → General → «Solicitar permiso»
-   y activa Prism en Privacidad y seguridad → Accesibilidad.
+3. For auto-paste: Prism → Settings… → General → "Grant Access",
+   then turn Prism on in Privacy & Security → Accessibility.
 
-4. Abre Prism con ⇧⌘V. ↑↓ para moverte, ↩ para pegar, ⌘P fijar, esc cerrar.
+4. Open Prism with ⇧⌘V. ↑↓ to move, ↩ to paste, ⌘P to pin, esc to close.
 
-Requisitos: macOS 26 o posterior.
-Guía completa y descargas: https://github.com/Nonillo/Prism
+Requires macOS 26 or later.
+Full guide and downloads: https://github.com/Nonillo/Prism

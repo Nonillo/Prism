@@ -1,6 +1,6 @@
-// Genera el fondo del DMG de Prism (660×420 pt, @1x y @2x).
-// Uso: swift Tools/make-dmg-background.swift <salida-1x.png> <salida-2x.png>
-// Posiciones de iconos (Finder, origen arriba-izquierda): app (170, 200) · Aplicaciones (490, 200)
+// Renders Prism's DMG background (660×420 pt, @1x and @2x).
+// Usage: swift Tools/make-dmg-background.swift <output-1x.png> <output-2x.png>
+// Icon positions (Finder, top-left origin): app (170, 200) · Applications (490, 200)
 import AppKit
 import CoreGraphics
 import CoreText
@@ -27,7 +27,7 @@ func render(scale: CGFloat) -> Data? {
                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
     ctx.scaleBy(x: scale, y: scale)
 
-    // Fondo claro con un toque violeta
+    // Light background with a hint of violet
     let bg = CGGradient(colorsSpace: space, colors: [rgb(0.97, 0.96, 1.0), rgb(0.91, 0.90, 0.98)] as CFArray,
                         locations: [0, 1])!
     ctx.drawLinearGradient(bg, start: CGPoint(x: 0, y: H), end: CGPoint(x: W, y: 0), options: [])
@@ -36,7 +36,7 @@ func render(scale: CGFloat) -> Data? {
     ctx.drawRadialGradient(glow, startCenter: CGPoint(x: W / 2, y: H - 200), startRadius: 0,
                            endCenter: CGPoint(x: W / 2, y: H - 200), endRadius: 300, options: [])
 
-    // Flecha con degradado espectral entre los dos iconos (y = 200 desde arriba)
+    // Spectral-gradient arrow between the two icons (y = 200 from the top)
     let y = H - 200
     let x0: CGFloat = 255, x1: CGFloat = 405
     let arrow = CGMutablePath()
@@ -57,9 +57,9 @@ func render(scale: CGFloat) -> Data? {
     ctx.drawLinearGradient(spectrum, start: CGPoint(x: x0, y: y), end: CGPoint(x: x1, y: y), options: [])
     ctx.restoreGState()
 
-    drawText(ctx, "Arrastra Prism a Aplicaciones", size: 17, weight: .semibold,
+    drawText(ctx, "Drag to Applications", size: 17, weight: .semibold,
              color: rgb(0.16, 0.14, 0.30), centerX: W / 2, baselineY: 92)
-    drawText(ctx, "Luego ábrelo desde Aplicaciones · consulta LEEME.txt", size: 12, weight: .regular,
+    drawText(ctx, "Then open Prism from Applications · see README.txt", size: 12, weight: .regular,
              color: rgb(0.35, 0.33, 0.48), centerX: W / 2, baselineY: 70)
 
     guard let image = ctx.makeImage() else { return nil }
@@ -69,6 +69,6 @@ func render(scale: CGFloat) -> Data? {
 }
 
 let args = CommandLine.arguments
-guard args.count == 3 else { print("uso: make-dmg-background <1x.png> <2x.png>"); exit(1) }
+guard args.count == 3 else { print("usage: make-dmg-background <1x.png> <2x.png>"); exit(1) }
 try render(scale: 1)!.write(to: URL(fileURLWithPath: args[1]))
 try render(scale: 2)!.write(to: URL(fileURLWithPath: args[2]))

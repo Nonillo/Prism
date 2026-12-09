@@ -1,5 +1,5 @@
-// Genera el icono de Prism (AppIcon.iconset) con CoreGraphics.
-// Uso: swift Tools/make-icon.swift <directorio-salida.iconset>
+// Renders Prism's icon (AppIcon.iconset) with CoreGraphics.
+// Usage: swift Tools/make-icon.swift <output-dir.iconset>
 import AppKit
 import CoreGraphics
 
@@ -18,11 +18,11 @@ func drawIcon(px: Int) -> Data? {
     ctx.scaleBy(x: s / 1024, y: s / 1024)
     ctx.setShouldAntialias(true)
 
-    // Fondo tipo squircle (rejilla de iconos de macOS: 824pt con margen de 100pt)
+    // Squircle background (macOS icon grid: 824pt with a 100pt margin)
     let bgRect = CGRect(x: 100, y: 100, width: 824, height: 824)
     let bgPath = CGPath(roundedRect: bgRect, cornerWidth: 185, cornerHeight: 185, transform: nil)
 
-    // Sombra
+    // Shadow
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(0, 0, 0, 0.35))
     ctx.addPath(bgPath); ctx.setFillColor(rgb(0.08, 0.07, 0.16)); ctx.fillPath()
@@ -33,13 +33,13 @@ func drawIcon(px: Int) -> Data? {
     let bg = CGGradient(colorsSpace: space, colors: [rgb(0.10, 0.09, 0.24), rgb(0.05, 0.04, 0.11)] as CFArray,
                         locations: [0, 1])!
     ctx.drawLinearGradient(bg, start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: [])
-    // Resplandor
+    // Glow
     let glow = CGGradient(colorsSpace: space, colors: [rgb(0.55, 0.45, 1.0, 0.45), rgb(0.55, 0.45, 1.0, 0)] as CFArray,
                           locations: [0, 1])!
     ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 560, y: 520), startRadius: 0,
                            endCenter: CGPoint(x: 560, y: 520), endRadius: 460, options: [])
 
-    // Haz arcoíris (detrás del prisma)
+    // Rainbow fan (behind the prism)
     let exit = CGPoint(x: 600, y: 520)
     let colors: [CGColor] = [rgb(1.0, 0.27, 0.35), rgb(1.0, 0.58, 0.18), rgb(1.0, 0.86, 0.22),
                              rgb(0.30, 0.86, 0.45), rgb(0.22, 0.62, 1.0), rgb(0.58, 0.36, 1.0)]
@@ -57,7 +57,7 @@ func drawIcon(px: Int) -> Data? {
         ctx.fillPath()
     }
 
-    // Rayo blanco de entrada
+    // Incoming white beam
     ctx.saveGState()
     ctx.setShadow(offset: .zero, blur: 18, color: rgb(1, 1, 1, 0.8))
     ctx.setStrokeColor(rgb(1, 1, 1, 0.95))
@@ -68,7 +68,7 @@ func drawIcon(px: Int) -> Data? {
     ctx.strokePath()
     ctx.restoreGState()
 
-    // Prisma de cristal
+    // Glass prism
     let a = CGPoint(x: 512, y: 790), b = CGPoint(x: 760, y: 300), c = CGPoint(x: 264, y: 300)
     let tri = CGMutablePath()
     tri.move(to: a); tri.addLine(to: b); tri.addLine(to: c); tri.closeSubpath()
@@ -78,14 +78,14 @@ func drawIcon(px: Int) -> Data? {
                            colors: [rgb(1, 1, 1, 0.42), rgb(0.85, 0.85, 1.0, 0.16), rgb(1, 1, 1, 0.30)] as CFArray,
                            locations: [0, 0.55, 1])!
     ctx.drawLinearGradient(glass, start: CGPoint(x: 300, y: 790), end: CGPoint(x: 720, y: 300), options: [])
-    // Brillo interno
+    // Inner highlight
     ctx.setFillColor(rgb(1, 1, 1, 0.22))
     ctx.beginPath()
     ctx.move(to: a); ctx.addLine(to: CGPoint(x: 400, y: 300)); ctx.addLine(to: c); ctx.closePath()
     ctx.fillPath()
     ctx.restoreGState()
 
-    // Rayo refractado dentro del prisma
+    // Refracted beam inside the prism
     ctx.saveGState()
     ctx.setShadow(offset: .zero, blur: 12, color: rgb(1, 1, 1, 0.6))
     ctx.setStrokeColor(rgb(1, 1, 1, 0.75))
@@ -102,7 +102,7 @@ func drawIcon(px: Int) -> Data? {
     ctx.setLineJoin(.round)
     ctx.strokePath()
 
-    // Borde superior del fondo (reflejo)
+    // Top edge of the background (reflection)
     ctx.restoreGState()
     ctx.addPath(bgPath)
     ctx.setStrokeColor(rgb(1, 1, 1, 0.10))
@@ -123,4 +123,4 @@ for (name, px) in sizes {
         try data.write(to: URL(fileURLWithPath: "\(outDir)/\(name).png"))
     }
 }
-print("Icono generado en \(outDir)")
+print("Icon written to \(outDir)")

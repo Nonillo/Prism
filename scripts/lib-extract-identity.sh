@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Extrae una identidad (certificado + su clave privada) de un .p12 con varias identidades,
-# la reempaqueta en un .p12 compatible con `security import` y lo verifica importándolo
-# en un llavero temporal. Lo usa export-signing-cert.sh (y se puede probar por separado).
+# Extracts one identity (certificate + its private key) from a .p12 holding several
+# identities, repackages it as a .p12 that `security import` accepts, and verifies it by
+# importing it into a temporary keychain. Used by export-signing-cert.sh (and testable on its own).
 #
-# Uso: lib-extract-identity.sh <openssl> <es_openssl3 0|1> <entrada.p12> <pass_entrada> \
-#                              <nombre_CN> <salida.p12> <pass_salida>
+# Usage: lib-extract-identity.sh <openssl> <is_openssl3 0|1> <input.p12> <input_pass> \
+#                                <CN_name> <output.p12> <output_pass>
 set -Eeuo pipefail
 
 OPENSSL="$1"; IS3="$2"; IN="$3"; IN_PASS="$4"; NAME="$5"; OUT="$6"; OUT_PASS="$7"
-STEP="inicio"
-trap 'echo "✗ Error en el paso: ${STEP}." >&2' ERR
+STEP="start"
+trap 'echo "✗ Failed at step: ${STEP}." >&2' ERR
 
 WORK="$(mktemp -d)"
 TEST_KC=""
@@ -19,8 +19,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Lee el .p12; con OpenSSL 3 reintenta con -legacy (RC2/3DES) si hace falta.
-read_p12() { # $1 = opciones extra (-nokeys | -nocerts -nodes), $2 = salida
+# Reads the .p12; with OpenSSL 3, retries with -legacy (RC2/3DES) when needed.
+read_p12() { # $1 = unused, $2 = output (extra options come from $OPTS: -nokeys | -nocerts -nodes)
     local out="$2"; shift 2 || true
     if "$OPENSSL" pkcs12 -in "$IN" -passin "pass:$IN_PASS" $OPTS -out "$out" 2>"$WORK/err.txt"; then
         return 0
@@ -32,34 +32,34 @@ read_p12() { # $1 = opciones extra (-nokeys | -nocerts -nodes), $2 = salida
     return 1
 }
 
-STEP="leer certificados del .p12 exportado"
+STEP="read certificates from the exported .p12"
 OPTS="-nokeys"; read_p12 x "$WORK/certs.pem"
-STEP="leer claves del .p12 exportado"
+STEP="read keys from the exported .p12"
 OPTS="-nocerts -nodes"; read_p12 x "$WORK/keys.pem"
 
-# Separa cada bloque PEM en su propio archivo.
-split_pem() { # $1 = archivo, $2 = prefijo
+# Splits each PEM block into its own file.
+split_pem() { # $1 = file, $2 = prefix
     awk -v prefix="$2" '
         /-----BEGIN / { n++; file = sprintf("%s%03d.pem", prefix, n) }
         file { print > file }
         /-----END / { close(file); file = "" }
     ' "$1"
 }
-STEP="separar certificados y claves"
+STEP="split certificates and keys"
 split_pem "$WORK/certs.pem" "$WORK/cert-"
 split_pem "$WORK/keys.pem" "$WORK/key-"
 
-STEP="localizar el certificado «${NAME}»"
+STEP="find the \"${NAME}\" certificate"
 CERT=""
 for c in "$WORK"/cert-*.pem; do
     [[ -f "$c" ]] || continue
     subject="$("$OPENSSL" x509 -in "$c" -noout -subject)"
     if [[ "$subject" =~ CN[[:space:]]*=[[:space:]]*"$NAME"([,/]|$) ]]; then CERT="$c"; break; fi
 done
-[[ -n "$CERT" ]] || { echo "✗ No se encontró el certificado «${NAME}» en la exportación." >&2; exit 1; }
+[[ -n "$CERT" ]] || { echo "✗ The \"${NAME}\" certificate was not found in the export." >&2; exit 1; }
 "$OPENSSL" x509 -in "$CERT" -noout -pubkey > "$WORK/cert-pub.pem"
 
-STEP="emparejar la clave privada"
+STEP="match the private key"
 KEY=""
 for k in "$WORK"/key-*.pem; do
     [[ -f "$k" ]] || continue
@@ -68,22 +68,22 @@ for k in "$WORK"/key-*.pem; do
         KEY="$k"; break
     fi
 done
-[[ -n "$KEY" ]] || { echo "✗ No se encontró la clave privada de «${NAME}»." >&2; exit 1; }
+[[ -n "$KEY" ]] || { echo "✗ The private key for \"${NAME}\" was not found." >&2; exit 1; }
 
-STEP="crear el .p12 de salida"
+STEP="create the output .p12"
 LEGACY=()
-[[ "$IS3" == "1" ]] && LEGACY=(-legacy)   # 3DES/SHA1: lo acepta `security import` en cualquier macOS
+[[ "$IS3" == "1" ]] && LEGACY=(-legacy)   # 3DES/SHA1: accepted by `security import` on any macOS
 "$OPENSSL" pkcs12 -export ${LEGACY[@]+"${LEGACY[@]}"} -inkey "$KEY" -in "$CERT" -name "$NAME" \
     -out "$OUT" -passout "pass:$OUT_PASS"
 
-STEP="verificar importando en un llavero temporal"
+STEP="verify by importing into a temporary keychain"
 TEST_KC="$WORK/verify.keychain-db"
 KC_PASS="$("$OPENSSL" rand -hex 16)"
 security create-keychain -p "$KC_PASS" "$TEST_KC"
 security unlock-keychain -p "$KC_PASS" "$TEST_KC"
 security import "$OUT" -k "$TEST_KC" -P "$OUT_PASS" -f pkcs12 -T /usr/bin/codesign >/dev/null
 if ! security find-identity -p codesigning "$TEST_KC" | grep -q "\"$NAME\""; then
-    echo "✗ El .p12 se importó pero no aparece la identidad «${NAME}»." >&2
+    echo "✗ The .p12 was imported but the \"${NAME}\" identity is missing." >&2
     exit 1
 fi
-echo "✓ Verificado: el .p12 contiene «${NAME}» y se importa correctamente."
+echo "✓ Verified: the .p12 contains \"${NAME}\" and imports correctly."
