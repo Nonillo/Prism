@@ -5,9 +5,16 @@ import ApplicationServices
 enum PasteService {
     static var isTrusted: Bool { AXIsProcessTrusted() }
 
-    static func write(_ item: ClipItem) {
+    /// Writes `item` to the pasteboard. With `plainText`, text-like items are written as a
+    /// plain string only (RTF/HTML formatting is dropped); images and files are unaffected.
+    static func write(_ item: ClipItem, plainText: Bool = false) {
         let pb = NSPasteboard.general
         pb.clearContents()
+        if plainText, item.supportsPlainText {
+            pb.setString(item.text ?? "", forType: .string)
+            ClipboardMonitor.shared.ignoreCurrentChange()
+            return
+        }
         switch item.kind {
         case .file:
             pb.writeObjects(item.fileURLs as [NSURL])

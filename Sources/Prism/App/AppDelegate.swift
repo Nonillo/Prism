@@ -38,11 +38,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Hotkey
 
-    func registerHotKey() {
-        HotKeyManager.shared.register(prefs.hotKey) { [weak self] in
+    /// Registers `hotKey` (default: the saved one) and returns the Carbon status.
+    @discardableResult
+    func registerHotKey(_ hotKey: HotKey? = nil) -> OSStatus {
+        let status = HotKeyManager.shared.register(hotKey ?? prefs.hotKey) { [weak self] in
             self?.panelController.toggle()
         }
         menu.update()
+        return status
+    }
+
+    /// Switches to a new shortcut live. If it can't be registered (e.g. another app owns it),
+    /// the previous shortcut stays active and `false` is returned.
+    func applyHotKey(_ hotKey: HotKey) -> Bool {
+        if registerHotKey(hotKey) == noErr {
+            prefs.hotKey = hotKey
+            return true
+        }
+        registerHotKey(prefs.hotKey)
+        return false
+    }
+
+    /// Temporarily disables the global shortcut (while recording a new one).
+    func suspendHotKey() {
+        HotKeyManager.shared.unregister()
     }
 
     // MARK: - Main menu (needed for ⌘C/⌘V/⌘Z in text fields)
@@ -124,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 menuItem.representedObject = item.id
                 menuItem.image = StatusIcon.menuImage(for: item)
                 if item.isPinned { menuItem.state = .on; menuItem.onStateImage = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: String(localized: "Pinned")) }
-                menuItem.toolTip = item.text.map { String($0.prefix(400)) }
+                menuItem.toolTip = item.displayText.map { String($0.prefix(400)) }
                 menu.addItem(menuItem)
             }
         }
@@ -180,7 +199,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let id = sender.representedObject as? UUID,
               let item = store.items.first(where: { $0.id == id }) else { return }
         let front = NSWorkspace.shared.frontmostApplication
-        PasteService.write(item)
+        // Holding ⌥ while choosing the item pastes it as plain text.
+        let plain = NSEvent.modifierFlags.contains(.option) || prefs.alwaysPastePlainText
+        PasteService.write(item, plainText: plain)
         store.touch(item)
         PasteService.pasteIntoFrontApp(previousApp: front)
     }
@@ -235,6 +256,7 @@ enum MenuHeaderView {
     private struct MenuHeader: View {
         let paused: Bool
         let count: Int
+        private var locked: Bool { !DataStore.shared.isPersistent }
 
         var body: some View {
             HStack(spacing: 10) {
@@ -244,9 +266,11 @@ enum MenuHeaderView {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: "Prism").font(.system(size: 13, weight: .semibold))
                     HStack(spacing: 4) {
-                        Circle().fill(paused ? Color.orange : Color.green).frame(width: 6, height: 6)
+                        Circle().fill(paused || locked ? Color.orange : Color.green).frame(width: 6, height: 6)
                         Group {
-                            if paused { Text("Capture paused") } else { Text("Capturing · \(count) items") }
+                            if locked {
+                                Text("History unavailable")
+                            } else if paused { Text("Capture paused") } else { Text("Capturing · \(count) items") }
                         }
                         .font(.system(size: 11))
                             .foregroundStyle(.secondary)

@@ -21,18 +21,44 @@ final class SnippetFolder {
     }
 }
 
+/// A saved text. Title and content are stored encrypted, like history items.
 @Model
 final class Snippet {
     var id: UUID = UUID()
-    var title: String = ""
-    var content: String = ""
     var order: Int = 0
     var createdAt: Date = Date.now
     var folder: SnippetFolder?
 
+    var sealedTitle: Data?
+    var sealedContent: Data?
+    // Legacy plaintext columns (v1.0.0); migrated and cleared on launch.
+    @Attribute(originalName: "title") var legacyTitle: String = ""
+    @Attribute(originalName: "content") var legacyContent: String = ""
+
+    @MainActor
     init(title: String, content: String, order: Int = 0) {
+        self.order = order
         self.title = title
         self.content = content
-        self.order = order
+    }
+
+    @MainActor var title: String {
+        get { Vault.shared.string(sealedTitle) ?? legacyTitle }
+        set { sealedTitle = Vault.shared.seal(string: newValue); legacyTitle = "" }
+    }
+
+    @MainActor var content: String {
+        get { Vault.shared.string(sealedContent) ?? legacyContent }
+        set { sealedContent = Vault.shared.seal(string: newValue); legacyContent = "" }
+    }
+
+    var hasLegacyContent: Bool {
+        (sealedTitle == nil && !legacyTitle.isEmpty) || (sealedContent == nil && !legacyContent.isEmpty)
+    }
+
+    @MainActor func migrateLegacyContent() {
+        let plainTitle = legacyTitle, plainContent = legacyContent
+        title = plainTitle
+        content = plainContent
     }
 }

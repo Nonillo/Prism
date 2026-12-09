@@ -16,6 +16,12 @@ let package = Package(
                 .linkedFramework("Carbon"),
                 .linkedFramework("ServiceManagement")
             ]
+        ),
+        .testTarget(
+            name: "PrismTests",
+            dependencies: ["Prism"],
+            path: "Tests/PrismTests",
+            swiftSettings: [.swiftLanguageMode(.v6)]
         )
     ]
 )

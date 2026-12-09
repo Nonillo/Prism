@@ -12,14 +12,22 @@ final class HotKeyManager {
 
     private init() {}
 
-    func register(_ preset: HotKeyPreset, action: @escaping () -> Void) {
+    /// Registers `hotKey`, replacing the current one. Returns the Carbon status.
+    /// Carbon accepts duplicates across apps; system shortcuts are checked separately
+    /// (`HotKey.isReservedBySystem`).
+    @discardableResult
+    func register(_ hotKey: HotKey, action: @escaping () -> Void) -> OSStatus {
         self.action = action
         installHandlerIfNeeded()
         unregister()
-        let (keyCode, modifiers) = Self.carbonKeys(for: preset)
         let id = EventHotKeyID(signature: Self.signature, id: 1)
-        let status = RegisterEventHotKey(keyCode, modifiers, id, GetApplicationEventTarget(), 0, &hotKeyRef)
-        if status != noErr { NSLog("Prism: could not register the hotkey (\(status))") }
+        let status = RegisterEventHotKey(hotKey.keyCode, hotKey.carbonModifiers, id,
+                                         GetApplicationEventTarget(), 0, &hotKeyRef)
+        if status != noErr {
+            hotKeyRef = nil
+            NSLog("Prism: could not register the hotkey \(hotKey.display) (\(status))")
+        }
+        return status
     }
 
     func unregister() {
@@ -33,15 +41,6 @@ final class HotKeyManager {
         guard handlerRef == nil else { return }
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), prismHotKeyHandler, 1, &spec, nil, &handlerRef)
-    }
-
-    private static func carbonKeys(for preset: HotKeyPreset) -> (UInt32, UInt32) {
-        switch preset {
-        case .cmdShiftV: (UInt32(kVK_ANSI_V), UInt32(cmdKey | shiftKey))
-        case .optCmdV: (UInt32(kVK_ANSI_V), UInt32(cmdKey | optionKey))
-        case .ctrlCmdV: (UInt32(kVK_ANSI_V), UInt32(cmdKey | controlKey))
-        case .cmdShiftC: (UInt32(kVK_ANSI_C), UInt32(cmdKey | shiftKey))
-        }
     }
 }
 

@@ -129,6 +129,8 @@ struct PopupRowView: View {
         let raw: String
         switch entry {
         case .snippet(let snippet): raw = snippet.title.isEmpty ? snippet.content : snippet.title
+        case .clip(let item) where item.isSensitive:
+            raw = item.displayText ?? ""
         case .clip(let item):
             switch item.kind {
             case .image: raw = String(localized: "Image \(item.imageWidth)×\(item.imageHeight)")
@@ -169,6 +171,13 @@ struct PopupRowView: View {
             disclosure(count: folder.snippets.count, expanded: expanded)
         case .entry(let entry, let shortcut, _):
             if case .clip(let item) = entry {
+                if item.isSensitive {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
+                        .help(Text("Sensitive: masked and deleted automatically"))
+                        .accessibilityLabel(Text("Sensitive"))
+                }
                 if item.isPinned && !row.isChild && shortcut == nil {
                     Image(systemName: "pin.fill")
                         .font(.system(size: 9))

@@ -267,12 +267,12 @@ final class PanelViewModel {
 
     // MARK: Actions
 
-    func activateSelected() {
+    func activateSelected(plainText: Bool = false) {
         guard let row = selectedRow else { return }
         if row.isExpandable {
             _ = row.isExpanded ? collapseSelected() : expandSelected()
         } else if let entry = row.entry {
-            controller?.paste(entry)
+            controller?.paste(entry, plainText: plainText)
         }
     }
 
@@ -288,7 +288,7 @@ final class PanelViewModel {
 
     func togglePinSelected() {
         guard case .clip(let item) = selectedEntry else { return }
-        store.togglePin(item)
+        controller?.togglePin(item)
         selectedID = "e-\(item.id.uuidString)"
     }
 

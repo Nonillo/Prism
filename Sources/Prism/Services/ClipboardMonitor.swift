@@ -1,5 +1,4 @@
 import AppKit
-import CryptoKit
 import UniformTypeIdentifiers
 
 /// Content read from the pasteboard, ready to persist.
@@ -18,6 +17,7 @@ struct CapturedClip {
     var colorHex: String?
     var sourceBundleID: String?
     var sourceAppName: String?
+    var isSensitive = false
 }
 
 /// Polls `NSPasteboard.general.changeCount` and records changes.
@@ -118,6 +118,10 @@ final class ClipboardMonitor {
         if window.contains(where: { Preferences.shared.isExcluded($0.bundleID) }) { return }
 
         guard var clip = read(types: types) else { return }
+        if Preferences.shared.detectSensitiveData, clip.kind != .image, clip.kind != .file,
+           let text = clip.text, SensitiveDataDetector.containsSensitiveData(text) {
+            clip.isSensitive = true
+        }
         let source = Self.attributedSource(window)
         clip.sourceBundleID = source?.bundleID
         clip.sourceAppName = source?.name
@@ -205,14 +209,12 @@ final class ClipboardMonitor {
         return true
     }
 
+    /// Keyed (HMAC) content hash: duplicates are detected without storing a plain digest.
     static func hash(_ prefix: String, _ string: String) -> String {
-        hash(prefix, Data(string.utf8))
+        Vault.shared.contentHash(prefix, string)
     }
 
     static func hash(_ prefix: String, _ data: Data) -> String {
-        var hasher = SHA256()
-        hasher.update(data: Data(prefix.utf8))
-        hasher.update(data: data)
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        Vault.shared.contentHash(prefix, data)
     }
 }

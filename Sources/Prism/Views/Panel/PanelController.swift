@@ -157,10 +157,12 @@ final class PanelController {
 
     // MARK: - Pasting
 
-    func paste(_ entry: PanelEntry) {
+    /// Pastes `entry`; with `plainText` (⌥↩ / ⌥-click, or the "Always paste as plain text"
+    /// setting) formatting is dropped.
+    func paste(_ entry: PanelEntry, plainText: Bool = false) {
         switch entry {
         case .clip(let item):
-            PasteService.write(item)
+            PasteService.write(item, plainText: plainText || Preferences.shared.alwaysPastePlainText)
             DataStore.shared.touch(item)
         case .snippet(let snippet):
             PasteService.write(text: snippet.content)
@@ -168,6 +170,15 @@ final class PanelController {
         let target = previousApp
         hide()
         PasteService.pasteIntoFrontApp(previousApp: target)
+    }
+
+    /// Pins/unpins; pinning a sensitive item asks first (the popup closes for the alert).
+    func togglePin(_ item: ClipItem) {
+        if item.isSensitive && !item.isPinned {
+            hide()
+            guard SensitivePinConfirmation.confirm() else { return }
+        }
+        DataStore.shared.togglePin(item)
     }
 
     // MARK: - Keyboard
@@ -200,7 +211,7 @@ final class PanelController {
             return true
         case 125: viewModel.moveSelection(1); return true    // ↓
         case 126: viewModel.moveSelection(-1); return true   // ↑
-        case 36, 76: viewModel.activateSelected(); return true // ↩
+        case 36, 76: viewModel.activateSelected(plainText: flags.contains(.option)); return true // ↩ / ⌥↩
         case 48: viewModel.jumpToNextSection(); return true  // ⇥
         case 51 where command: viewModel.deleteSelected(); return true // ⌘⌫
         case 123 where command: viewModel.cycleFilter(-1); return true // ⌘←

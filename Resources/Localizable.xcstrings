@@ -17,6 +17,16 @@
         }
       }
     },
+    "%@ is already used by a macOS shortcut. Try a different one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ya lo usa un atajo de macOS. Prueba con otro."
+          }
+        }
+      }
+    },
     "%lld characters": {
       "localizations": {
         "en": {
@@ -53,6 +63,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld min": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
           }
         }
       }
@@ -175,6 +195,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "¿Ya está activado? Quita Prism de la lista con − y vuelve a añadirlo."
+          }
+        }
+      }
+    },
+    "Always paste as plain text": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pegar siempre como texto sin formato"
           }
         }
       }
@@ -380,6 +410,16 @@
         }
       }
     },
+    "Click to record a new shortcut": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz clic para grabar un atajo nuevo"
+          }
+        }
+      }
+    },
     "Close": {
       "localizations": {
         "es": {
@@ -500,6 +540,36 @@
         }
       }
     },
+    "Delete sensitive items after": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar elementos sensibles tras"
+          }
+        }
+      }
+    },
+    "Deleted automatically in %lld min": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se borrará automáticamente en %lld min"
+          }
+        }
+      }
+    },
+    "Detect sensitive data": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detectar datos sensibles"
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "es": {
@@ -537,6 +607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Activa el pegado automático"
+          }
+        }
+      }
+    },
+    "Esc to cancel · ⌫ to reset to ⇧⌘V": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esc para cancelar · ⌫ para volver a ⇧⌘V"
           }
         }
       }
@@ -723,6 +803,26 @@
         }
       }
     },
+    "History is unavailable: Prism couldn’t open its encrypted store or read its key from the Keychain. Saved history is untouched; new copies are kept only until Prism quits.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El historial no está disponible: Prism no ha podido abrir su almacén cifrado ni leer su clave del llavero. El historial guardado no se ha tocado; las nuevas copias solo se conservan hasta que cierres Prism."
+          }
+        }
+      }
+    },
+    "History unavailable": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historial no disponible"
+          }
+        }
+      }
+    },
     "Image": {
       "localizations": {
         "es": {
@@ -815,6 +915,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Minimizar"
+          }
+        }
+      }
+    },
+    "Never": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nunca"
           }
         }
       }
@@ -969,6 +1079,26 @@
         }
       }
     },
+    "Paste as Plain Text": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pegar como texto sin formato"
+          }
+        }
+      }
+    },
+    "Paste as plain text": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pegar como texto sin formato"
+          }
+        }
+      }
+    },
     "Paste automatically into the active app": {
       "localizations": {
         "es": {
@@ -1005,6 +1135,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fijar"
+          }
+        }
+      }
+    },
+    "Pin sensitive item?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Fijar elemento sensible?"
           }
         }
       }
@@ -1090,6 +1230,16 @@
         }
       }
     },
+    "Prism couldn’t register %@. Try a different shortcut.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prism no ha podido registrar %@. Prueba con otro atajo."
+          }
+        }
+      }
+    },
     "Prism will restart to apply the language": {
       "localizations": {
         "es": {
@@ -1106,6 +1256,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prism no guardará nada de lo que copies en estas apps."
+          }
+        }
+      }
+    },
+    "Privacy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacidad"
           }
         }
       }
@@ -1250,6 +1410,36 @@
         }
       }
     },
+    "Sensitive": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensible"
+          }
+        }
+      }
+    },
+    "Sensitive data hidden": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos sensibles ocultos"
+          }
+        }
+      }
+    },
+    "Sensitive: masked and deleted automatically": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensible: oculto y borrado automáticamente"
+          }
+        }
+      }
+    },
     "Settings (⌘,)": {
       "localizations": {
         "es": {
@@ -1350,12 +1540,32 @@
         }
       }
     },
+    "This item looks like a password, key or token. Pinned items are kept until you delete them, instead of being removed automatically.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este elemento parece una contraseña, clave o token. Los elementos fijados se conservan hasta que los borres, en lugar de eliminarse automáticamente."
+          }
+        }
+      }
+    },
     "Title": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Título"
+          }
+        }
+      }
+    },
+    "Tokens, keys, passwords and card numbers are masked and deleted automatically unless pinned. History is encrypted on disk with a key stored in your Keychain.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los tokens, claves, contraseñas y números de tarjeta se ocultan y se borran automáticamente salvo que estén fijados. El historial se cifra en disco con una clave guardada en tu llavero."
           }
         }
       }
@@ -1376,6 +1586,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prueba con otra búsqueda."
+          }
+        }
+      }
+    },
+    "Type shortcut…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe el atajo…"
           }
         }
       }
@@ -1406,6 +1626,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sin título"
+          }
+        }
+      }
+    },
+    "Use at least one of ⌘, ⌃ or ⌥.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa al menos uno de ⌘, ⌃ o ⌥."
           }
         }
       }
@@ -1563,6 +1793,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "fijados"
+          }
+        }
+      }
+    },
+    "plain text": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sin formato"
           }
         }
       }

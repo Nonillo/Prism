@@ -50,31 +50,6 @@ enum AccentChoice: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Available global shortcut combinations.
-enum HotKeyPreset: String, CaseIterable, Identifiable, Sendable {
-    case cmdShiftV, optCmdV, ctrlCmdV, cmdShiftC
-
-    var id: String { rawValue }
-
-    var display: String {
-        switch self {
-        case .cmdShiftV: "⇧⌘V"
-        case .optCmdV: "⌥⌘V"
-        case .ctrlCmdV: "⌃⌘V"
-        case .cmdShiftC: "⇧⌘C"
-        }
-    }
-
-    var keys: [String] {
-        switch self {
-        case .cmdShiftV: ["⇧", "⌘", "V"]
-        case .optCmdV: ["⌥", "⌘", "V"]
-        case .ctrlCmdV: ["⌃", "⌘", "V"]
-        case .cmdShiftC: ["⇧", "⌘", "C"]
-        }
-    }
-}
-
 @Observable
 final class Preferences {
     static let shared = Preferences()
@@ -92,7 +67,7 @@ final class Preferences {
         ExcludedApp(bundleID: "me.proton.pass.electron", name: "Proton Pass")
     ]
 
-    private let defaults = UserDefaults.standard
+    private let defaults = AppEnvironment.defaults
 
     var historyLimit: Int { didSet { defaults.set(historyLimit, forKey: "historyLimit") } }
     var captureImages: Bool { didSet { defaults.set(captureImages, forKey: "captureImages") } }
@@ -105,7 +80,20 @@ final class Preferences {
     }
     var showPreview: Bool { didSet { defaults.set(showPreview, forKey: "showPreview") } }
     var accent: AccentChoice { didSet { defaults.set(accent.rawValue, forKey: "accent") } }
-    var hotKey: HotKeyPreset { didSet { defaults.set(hotKey.rawValue, forKey: "hotKey") } }
+    var hotKey: HotKey {
+        didSet {
+            defaults.set(Int(hotKey.keyCode), forKey: "hotKeyCode")
+            defaults.set(Int(hotKey.carbonModifiers), forKey: "hotKeyModifiers")
+        }
+    }
+    var alwaysPastePlainText: Bool { didSet { defaults.set(alwaysPastePlainText, forKey: "alwaysPlainText") } }
+    var detectSensitiveData: Bool { didSet { defaults.set(detectSensitiveData, forKey: "detectSensitive") } }
+    /// Minutes before unpinned sensitive items are deleted (0 = never).
+    var sensitiveExpiryMinutes: Int {
+        didSet { defaults.set(sensitiveExpiryMinutes, forKey: "sensitiveExpiryMinutes") }
+    }
+
+    static let sensitiveExpiryChoices = [0, 1, 5, 15, 60]
     var hasCompletedOnboarding: Bool { didSet { defaults.set(hasCompletedOnboarding, forKey: "onboarding") } }
     var excludedApps: [ExcludedApp] {
         didSet {
@@ -121,8 +109,10 @@ final class Preferences {
             "isPaused": false,
             "showPreview": true,
             "accent": AccentChoice.prism.rawValue,
-            "hotKey": HotKeyPreset.cmdShiftV.rawValue,
-            "onboarding": false
+            "onboarding": false,
+            "alwaysPlainText": false,
+            "detectSensitive": true,
+            "sensitiveExpiryMinutes": 5
         ])
         historyLimit = defaults.integer(forKey: "historyLimit")
         captureImages = defaults.bool(forKey: "captureImages")
@@ -130,7 +120,10 @@ final class Preferences {
         isPaused = defaults.bool(forKey: "isPaused")
         showPreview = defaults.bool(forKey: "showPreview")
         accent = AccentChoice(rawValue: defaults.string(forKey: "accent") ?? "") ?? .prism
-        hotKey = HotKeyPreset(rawValue: defaults.string(forKey: "hotKey") ?? "") ?? .cmdShiftV
+        hotKey = Self.loadHotKey(from: defaults)
+        alwaysPastePlainText = defaults.bool(forKey: "alwaysPlainText")
+        detectSensitiveData = defaults.bool(forKey: "detectSensitive")
+        sensitiveExpiryMinutes = defaults.integer(forKey: "sensitiveExpiryMinutes")
         hasCompletedOnboarding = defaults.bool(forKey: "onboarding")
         if let data = defaults.data(forKey: "excludedApps"),
            let apps = try? JSONDecoder().decode([ExcludedApp].self, from: data) {
@@ -138,6 +131,21 @@ final class Preferences {
         } else {
             excludedApps = Self.defaultExcludedApps
         }
+    }
+
+    /// Reads the shortcut, migrating the v1.0.0 preset setting ("hotKey") if needed.
+    private static func loadHotKey(from defaults: UserDefaults) -> HotKey {
+        if defaults.object(forKey: "hotKeyCode") != nil {
+            let candidate = HotKey(keyCode: UInt32(defaults.integer(forKey: "hotKeyCode")),
+                                   carbonModifiers: UInt32(defaults.integer(forKey: "hotKeyModifiers")))
+            return candidate.isValid ? candidate : .default
+        }
+        guard let legacy = defaults.string(forKey: "hotKey") else { return .default }
+        let migrated = HotKey.fromLegacyPreset(legacy) ?? .default
+        defaults.set(Int(migrated.keyCode), forKey: "hotKeyCode")
+        defaults.set(Int(migrated.carbonModifiers), forKey: "hotKeyModifiers")
+        defaults.removeObject(forKey: "hotKey")
+        return migrated
     }
 
     func isExcluded(_ bundleID: String?) -> Bool {

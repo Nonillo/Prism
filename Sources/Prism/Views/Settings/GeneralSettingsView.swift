@@ -37,24 +37,45 @@ struct GeneralSettingsView: View {
             } header: {
                 Text("History")
             } footer: {
-                Text("Pinned items are never removed automatically.")
-                    .font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    if !DataStore.shared.isPersistent {
+                        Label("History is unavailable: Prism couldn’t open its encrypted store or read its key from the Keychain. Saved history is untouched; new copies are kept only until Prism quits.",
+                              systemImage: "lock.trianglebadge.exclamationmark")
+                            .foregroundStyle(.orange)
+                    }
+                    Text("Pinned items are never removed automatically.")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.caption)
             }
 
             Section("Popup") {
-                Picker("Global shortcut", selection: $prefs.hotKey) {
-                    ForEach(HotKeyPreset.allCases) { preset in
-                        Text(verbatim: preset.display).tag(preset)
-                    }
-                }
-                .onChange(of: prefs.hotKey) { AppDelegate.shared?.registerHotKey() }
-                LabeledContent("Open Prism") {
-                    HStack(spacing: 3) {
-                        ForEach(prefs.hotKey.keys, id: \.self) { KeyCap(text: $0) }
-                    }
+                LabeledContent("Global shortcut") {
+                    HotKeyRecorder()
                 }
                 Toggle("Paste automatically into the active app", isOn: $prefs.autoPaste)
+                Toggle("Always paste as plain text", isOn: $prefs.alwaysPastePlainText)
                 Toggle("Show preview", isOn: $prefs.showPreview)
+            }
+
+            Section {
+                Toggle("Detect sensitive data", isOn: $prefs.detectSensitiveData)
+                Picker("Delete sensitive items after", selection: $prefs.sensitiveExpiryMinutes) {
+                    ForEach(Preferences.sensitiveExpiryChoices, id: \.self) { minutes in
+                        if minutes == 0 {
+                            Text("Never").tag(minutes)
+                        } else {
+                            Text("\(minutes) min").tag(minutes)
+                        }
+                    }
+                }
+                .disabled(!prefs.detectSensitiveData)
+                .onChange(of: prefs.sensitiveExpiryMinutes) { DataStore.shared.purgeExpiredSensitiveItems() }
+            } header: {
+                Text("Privacy")
+            } footer: {
+                Text("Tokens, keys, passwords and card numbers are masked and deleted automatically unless pinned. History is encrypted on disk with a key stored in your Keychain.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
 
             Section("System") {

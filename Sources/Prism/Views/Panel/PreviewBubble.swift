@@ -121,6 +121,7 @@ struct PreviewBubbleView: View {
         VStack(alignment: .leading, spacing: 8) {
             header
             content
+            plainTextHint
         }
         .padding(11)
         .frame(width: PreviewBubbleController.width, alignment: .topLeading)
@@ -175,6 +176,8 @@ struct PreviewBubbleView: View {
                     .lineLimit(1)
                 bodyText(snippet.content)
             }
+        case .clip(let item) where item.isSensitive:
+            sensitiveBody(item)
         case .clip(let item):
             switch item.kind {
             case .text, .richText:
@@ -188,6 +191,51 @@ struct PreviewBubbleView: View {
             case .file:
                 filesBody(item)
             }
+        }
+    }
+
+    /// Secrets are never shown in clear: masked text plus a lock banner.
+    private func sensitiveBody(_ item: ClipItem) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label {
+                Text("Sensitive data hidden")
+                    .font(.system(size: 11, weight: .semibold))
+            } icon: {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(.secondary)
+            Text(String((item.displayText ?? "").prefix(400)).trimmingCharacters(in: .whitespacesAndNewlines))
+                .font(.system(size: 12, design: .monospaced))
+                .lineLimit(4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            if let expiry = expiryText(for: item) {
+                Text(expiry)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private func expiryText(for item: ClipItem) -> String? {
+        let minutes = Preferences.shared.sensitiveExpiryMinutes
+        guard minutes > 0, !item.isPinned, Preferences.shared.detectSensitiveData else { return nil }
+        let remaining = max(1, Int(ceil(item.sensitiveExpiry(minutes: minutes).timeIntervalSinceNow / 60)))
+        return String(localized: "Deleted automatically in \(remaining) min")
+    }
+
+    /// "⌥↩ Paste as plain text" for formatted text.
+    @ViewBuilder
+    private var plainTextHint: some View {
+        if case .clip(let item) = entry, item.kind == .richText, !Preferences.shared.alwaysPastePlainText {
+            HStack(spacing: 4) {
+                Text(verbatim: "⌥↩")
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                Text("Paste as plain text")
+                    .font(.system(size: 10))
+            }
+            .foregroundStyle(.tertiary)
         }
     }
 

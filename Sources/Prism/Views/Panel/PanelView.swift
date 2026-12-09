@@ -166,7 +166,7 @@ struct PanelView: View {
                 }
                 .onTapGesture {
                     model.selectedID = row.id
-                    model.activateSelected()
+                    model.activateSelected(plainText: NSEvent.modifierFlags.contains(.option))
                 }
                 .contextMenu { contextMenu(for: row) }
         }
@@ -176,8 +176,11 @@ struct PanelView: View {
     private func contextMenu(for row: PopupRow) -> some View {
         if let entry = row.entry {
             Button(model.isTrusted && prefs.autoPaste ? "Paste" : "Copy") { model.controller?.paste(entry) }
+            if case .clip(let item) = entry, item.supportsPlainText, !prefs.alwaysPastePlainText {
+                Button("Paste as Plain Text") { model.controller?.paste(entry, plainText: true) }
+            }
             if case .clip(let item) = entry {
-                Button(item.isPinned ? "Unpin" : "Pin") { DataStore.shared.togglePin(item) }
+                Button(item.isPinned ? "Unpin" : "Pin") { model.controller?.togglePin(item) }
                 Divider()
                 Button("Delete", role: .destructive) { DataStore.shared.delete(item) }
             }
@@ -203,6 +206,9 @@ struct PanelView: View {
     private var footer: some View {
         HStack(spacing: 8) {
             hint("↩", model.isTrusted && prefs.autoPaste ? "paste" : "copy")
+            if !prefs.alwaysPastePlainText {
+                hint("⌥↩", "plain text")
+            }
             hint("⌘P", "pin")
             hint("⌘⌫", "delete")
             Spacer(minLength: 0)

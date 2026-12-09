@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Observation
+import SQLite3
 
 /// SwiftData container plus history and snippet operations.
 @Observable
@@ -9,6 +10,8 @@ final class DataStore {
 
     let container: ModelContainer
     var context: ModelContext { container.mainContext }
+    /// False when the store couldn't be opened or the encryption key is unavailable.
+    private(set) var isPersistent = true
 
     /// History, most recent first.
     private(set) var items: [ClipItem] = []
@@ -16,23 +19,108 @@ final class DataStore {
     /// Bumped on every snippet change so views refresh.
     private(set) var snippetRevision = 0
 
+    @ObservationIgnored private var expiryTimer: Timer?
+
     private init() {
         let schema = Schema([ClipItem.self, SnippetFolder.self, Snippet.self])
-        let dir = URL.applicationSupportDirectory.appending(path: "Prism", directoryHint: .isDirectory)
+        let dir = AppEnvironment.dataDirectory
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let config = ModelConfiguration(schema: schema, url: dir.appending(path: "Prism.store"))
-        do {
-            container = try ModelContainer(for: schema, configurations: [config])
-        } catch {
-            NSLog("Prism: could not open the persistent store (\(error)); falling back to memory.")
-            let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let storeURL = dir.appending(path: "Prism.store")
+        let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        if Vault.shared.cipher == nil {
+            // Without the Keychain key nothing can be read or written safely: keep history in memory.
+            NSLog("Prism: encryption key unavailable; history is kept in memory only this session.")
+            isPersistent = false
             // swiftlint:disable:next force_try
             container = try! ModelContainer(for: schema, configurations: [memory])
+        } else {
+            do {
+                if Self.migrateLegacyPlaintext(schema: schema, storeURL: storeURL) {
+                    Self.compact(storeURL)
+                }
+                container = try ModelContainer(for: schema,
+                                               configurations: [ModelConfiguration(schema: schema, url: storeURL)])
+            } catch {
+                NSLog("Prism: could not open the persistent store (\(error)); falling back to memory.")
+                isPersistent = false
+                // swiftlint:disable:next force_try
+                container = try! ModelContainer(for: schema, configurations: [memory])
+            }
         }
         context.autosaveEnabled = true
         reloadItems()
         reloadFolders()
         seedSnippetsIfNeeded()
+        purgeExpiredSensitiveItems()
+        let timer = Timer(timeInterval: 30, repeats: true) { _ in
+            MainActor.assumeIsolated { DataStore.shared.purgeExpiredSensitiveItems() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        expiryTimer = timer
+    }
+
+    // MARK: - Encryption migration
+
+    /// Encrypts v1.0.0 plaintext items and snippets in place. Runs in its own container so the
+    /// store can be compacted afterwards. Returns whether anything was migrated.
+    private static func migrateLegacyPlaintext(schema: Schema, storeURL: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: storeURL.path) else { return false }
+        var migrated = 0
+        do {
+            let container = try ModelContainer(for: schema,
+                                               configurations: [ModelConfiguration(schema: schema, url: storeURL)])
+            let context = ModelContext(container)
+            let vault = Vault.shared
+            for item in try context.fetch(FetchDescriptor<ClipItem>()) where item.hasLegacyContent {
+                let payload = item.legacyPayload
+                let image = item.legacyImage
+                let thumbnail = item.legacyThumbnail
+                item.contentHash = Self.hash(kind: item.kind, payload: payload, image: image)
+                if !item.isSensitive, payload.text.map(SensitiveDataDetector.containsSensitiveData) == true {
+                    item.isSensitive = true
+                    item.sensitiveSince = .now
+                }
+                item.seal(payload, image: image, thumbnail: thumbnail)
+                vault.forget(item.id)
+                migrated += 1
+            }
+            for snippet in try context.fetch(FetchDescriptor<Snippet>()) where snippet.hasLegacyContent {
+                snippet.migrateLegacyContent()
+                migrated += 1
+            }
+            if migrated > 0 { try context.save() }
+        } catch {
+            NSLog("Prism: encryption migration failed: \(error)")
+        }
+        if migrated > 0 { NSLog("Prism: encrypted \(migrated) existing items at rest.") }
+        return migrated > 0
+    }
+
+    /// Checkpoints the WAL and VACUUMs the store so freed pages no longer hold the old plaintext.
+    private static func compact(_ storeURL: URL) {
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(storeURL.path, &db, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
+            sqlite3_close(db)
+            return
+        }
+        defer { sqlite3_close(db) }
+        for statement in ["PRAGMA wal_checkpoint(TRUNCATE);", "VACUUM;", "PRAGMA wal_checkpoint(TRUNCATE);"] {
+            if sqlite3_exec(db, statement, nil, nil, nil) != SQLITE_OK {
+                NSLog("Prism: \(statement) failed: \(String(cString: sqlite3_errmsg(db)))")
+            }
+        }
+    }
+
+    /// Keyed hash used to detect duplicates (same domains as `ClipboardMonitor`).
+    static func hash(kind: ClipKind, payload: ClipPayload, image: Data?) -> String {
+        let vault = Vault.shared
+        switch kind {
+        case .file: return vault.contentHash("file", payload.filePaths.joined(separator: "\n"))
+        case .image: return vault.contentHash("image", image ?? Data())
+        case .color: return vault.contentHash("color", payload.colorHex ?? "")
+        case .link: return vault.contentHash("link", payload.text ?? "")
+        case .text, .richText: return vault.contentHash("text", payload.text ?? "")
+        }
     }
 
     // MARK: - History
@@ -53,16 +141,13 @@ final class DataStore {
             }
         } else {
             let item = ClipItem(kind: capture.kind, contentHash: capture.hash)
-            item.text = capture.text
-            item.rtfData = capture.rtfData
-            item.imageData = capture.imageData
             item.imageUTType = capture.imageUTType
-            item.thumbnailData = capture.thumbnailData
             item.imageWidth = capture.imageSize.width
             item.imageHeight = capture.imageSize.height
-            item.filePaths = capture.filePaths
-            if capture.filePaths.isEmpty { item.filePathsRaw = nil }
-            item.colorHex = capture.colorHex
+            item.isSensitive = capture.isSensitive
+            item.seal(ClipPayload(text: capture.text, rtfData: capture.rtfData,
+                                  filePaths: capture.filePaths, colorHex: capture.colorHex),
+                      image: capture.imageData, thumbnail: capture.thumbnailData)
             item.sourceBundleID = capture.sourceBundleID
             item.sourceAppName = capture.sourceAppName
             context.insert(item)
@@ -86,6 +171,7 @@ final class DataStore {
     }
 
     func delete(_ item: ClipItem) {
+        Vault.shared.forget(item.id)
         context.delete(item)
         save()
         reloadItems()
@@ -93,7 +179,24 @@ final class DataStore {
 
     /// Clears the history, keeping pinned items.
     func clearHistory() {
-        for item in items where !item.isPinned { context.delete(item) }
+        for item in items where !item.isPinned {
+            Vault.shared.forget(item.id)
+            context.delete(item)
+        }
+        save()
+        reloadItems()
+    }
+
+    /// Deletes unpinned sensitive items older than the configured lifetime.
+    func purgeExpiredSensitiveItems(now: Date = .now) {
+        let minutes = Preferences.shared.sensitiveExpiryMinutes
+        guard minutes > 0, Preferences.shared.detectSensitiveData else { return }
+        let expired = items.filter { $0.isSensitive && !$0.isPinned && $0.sensitiveExpiry(minutes: minutes) <= now }
+        guard !expired.isEmpty else { return }
+        for item in expired {
+            Vault.shared.forget(item.id)
+            context.delete(item)
+        }
         save()
         reloadItems()
     }
@@ -102,7 +205,10 @@ final class DataStore {
         let limit = max(10, Preferences.shared.historyLimit)
         let unpinned = items.filter { !$0.isPinned }
         guard unpinned.count > limit else { return }
-        for item in unpinned.dropFirst(limit) { context.delete(item) }
+        for item in unpinned.dropFirst(limit) {
+            Vault.shared.forget(item.id)
+            context.delete(item)
+        }
         save()
         reloadItems()
     }
@@ -153,8 +259,9 @@ final class DataStore {
     }
 
     private func seedSnippetsIfNeeded() {
-        guard folders.isEmpty, !UserDefaults.standard.bool(forKey: "seededSnippets") else { return }
-        UserDefaults.standard.set(true, forKey: "seededSnippets")
+        let defaults = AppEnvironment.defaults
+        guard folders.isEmpty, !defaults.bool(forKey: "seededSnippets") else { return }
+        defaults.set(true, forKey: "seededSnippets")
         // Sample snippets are created once, in the UI language active at first launch.
         let general = SnippetFolder(name: String(localized: "General"),
                                     symbol: "star", order: 0)
