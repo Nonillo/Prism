@@ -144,7 +144,7 @@ encrypted.
 
 | Shortcut | Action |
 |----------|--------|
-| <kbd>⇧⌘V</kbd> | Open / close the menu (record any shortcut in Settings › General) |
+| <kbd>⇧⌘V</kbd> | Open / close the popup (record any shortcut in Settings › General) |
 | <kbd>⌃⇧C</kbd> | Start / stop the paste stack (configurable) |
 | <kbd>⌃⌘V</kbd> | Paste the next stack item (only while the stack is active; configurable) |
 | Type | Search history and snippets |
@@ -159,7 +159,7 @@ encrypted.
 | <kbd>⌘⌫</kbd> | Delete |
 | <kbd>⌘←</kbd> <kbd>⌘→</kbd> | Switch filter |
 | <kbd>⌘,</kbd> | Settings |
-| <kbd>esc</kbd> | Clear the search or close |
+| <kbd>Esc</kbd> | Clear the search or close |
 
 From the menu bar icon: the 10 most recent items (keys <kbd>1</kbd>…<kbd>0</kbd>; hold
 <kbd>⌥</kbd> to paste as plain text), Settings, Pause Capture, Clear History and Quit.

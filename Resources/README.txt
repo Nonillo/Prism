@@ -12,7 +12,8 @@ PRISM __VERSION__ — Quick install
 3. For auto-paste: Prism → Settings… → General → "Grant Access",
    then turn Prism on in Privacy & Security → Accessibility.
 
-4. Open Prism with ⇧⌘V. ↑↓ to move, ↩ to paste, ⌘P to pin, esc to close.
+4. Open Prism with ⇧⌘V. ↑↓ to move, ↩ to paste, ⌘K for quick actions, ⌘P to pin,
+   Esc to close. Paste stack: ⌃⇧C to start, copy with ⌘C, paste in order with ⌃⌘V.
 
 Requires macOS 26 or later.
 Full guide and downloads: https://github.com/Nonillo/Prism
