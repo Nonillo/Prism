@@ -34,6 +34,15 @@ search, pinned items and snippets. No external dependencies.
 - **Snippets** organized in folders.
 - **Auto-paste** into the active app (with Accessibility access).
 - **Paste as plain text** with <kbd>⌥↩</kbd> or <kbd>⌥</kbd>-click (or always, from Settings).
+- **Paste stack**: press <kbd>⌃⇧C</kbd> (or "Start Paste Stack" in the menu bar), copy
+  several things, then paste them one by one with <kbd>⌃⌘V</kbd>. First copied, first pasted
+  (or reversed). Your clipboard is restored after each paste, so normal <kbd>⌘C</kbd>/<kbd>⌘V</kbd>
+  are never affected; the stack lives in memory only and stops when empty or idle.
+- **Quick actions** (<kbd>⌘K</kbd> or right-click › Actions): change case (UPPERCASE,
+  camelCase, snake_case…), trim or join lines, sort/dedupe lines, count words, format or
+  minify JSON, convert colors (HEX, `rgb()`, `hsl()`, SwiftUI, `0xRRGGBB`), strip tracking
+  parameters from URLs, Base64/URL encode and decode, reveal files in Finder. The result is
+  pasted (<kbd>⌥</kbd> copies it instead); the history item stays as it was.
 - **Any global shortcut**: click the recorder in Settings › General and press a combination.
 - **Sensitive data detection**: tokens, API keys, private keys, JWTs, passwords and card
   numbers are masked (`ghp_••••••a3f`) and deleted automatically after a few minutes
@@ -65,6 +74,8 @@ Requires macOS 26 or later.
 | Shortcut | Action |
 |----------|--------|
 | <kbd>⇧⌘V</kbd> | Open / close the menu (record any shortcut in Settings › General) |
+| <kbd>⌃⇧C</kbd> | Start / stop the paste stack (configurable) |
+| <kbd>⌃⌘V</kbd> | Paste the next stack item (only while the stack is active; configurable) |
 | Type | Search history and snippets |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move between rows |
 | <kbd>→</kbd> / <kbd>←</kbd> | Expand / collapse a group or folder |
@@ -72,6 +83,7 @@ Requires macOS 26 or later.
 | <kbd>⌥↩</kbd> / <kbd>⌥</kbd>-click | Paste as plain text |
 | <kbd>⌘1</kbd> … <kbd>⌘9</kbd>, <kbd>⌘0</kbd> | Paste the item with that number |
 | <kbd>⇥</kbd> | Jump to the next section (Pinned → History → Snippets) |
+| <kbd>⌘K</kbd> | Quick actions for the selected item (<kbd>↩</kbd> paste, <kbd>⌥↩</kbd> copy) |
 | <kbd>⌘P</kbd> | Pin / unpin |
 | <kbd>⌘⌫</kbd> | Delete |
 | <kbd>⌘←</kbd> <kbd>⌘→</kbd> | Switch filter |
@@ -236,13 +248,15 @@ Prism/
 ├── docs/                    # INSTALL.md, icon
 └── Sources/Prism/
     ├── App/                 # main.swift, AppDelegate (menu bar, hotkey)
+    ├── PasteStack/          # paste stack, pasteboard snapshot/restore, HUD
+    ├── Transform/           # pure text/JSON/color/URL transforms behind quick actions
     ├── Security/            # sensitive data detector, AES-GCM cipher, Keychain key, vault
     ├── Models/              # ClipItem, Snippet/SnippetFolder (SwiftData), kinds and filters
     ├── Services/            # clipboard, storage, hotkey (Carbon), pasting, Accessibility,
     │                        # preferences, language, login item, updates
     ├── Utilities/           # hex colors, fuzzy search, relative time, icons
     └── Views/               # popup menu, preview, Settings, components
-Tests/PrismTests/            # detector and cipher tests (swift test)
+Tests/PrismTests/            # detector, cipher, transform and paste stack tests (swift test)
 ```
 
 ## License
