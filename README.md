@@ -5,23 +5,116 @@
 <h1 align="center">Prism</h1>
 
 <p align="center">
-  A beautiful menu bar clipboard manager for macOS, built with Liquid Glass.<br>
+  <b>A beautiful menu bar clipboard manager for macOS, built with Liquid Glass.</b><br>
   Everything you copy, one <kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd> away.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nonillo/Prism/releases/latest"><b>Download the latest version</b></a> ·
-  <a href="docs/INSTALL.md">Install guide</a> ·
-  <a href="LICENSE">MIT License</a>
+  <a href="https://github.com/Nonillo/Prism/releases/latest"><img src="https://img.shields.io/badge/Download_for_macOS-6B5CF6?style=for-the-badge&logo=apple&logoColor=white" alt="Download for macOS" height="42"></a>
 </p>
 
----
+<p align="center">
+  <a href="https://github.com/Nonillo/Prism/releases/latest"><img src="https://img.shields.io/github/v/release/Nonillo/Prism?color=6B5CF6&label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS-26%2B-2DD4BF?logo=apple&logoColor=white" alt="macOS 26 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FF6A3D" alt="MIT license"></a>
+  <a href="https://github.com/Nonillo/Prism/actions/workflows/ci.yml"><img src="https://github.com/Nonillo/Prism/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/hero.png" width="860" alt="The Prism popup with its clipboard history and a floating preview of a Swift snippet">
+</p>
 
 Prism is a native app (Swift 6 + SwiftUI + SwiftData) that lives in the menu bar. It keeps
 your clipboard history and shows it in a compact menu next to the pointer, with instant
-search, pinned items and snippets. No external dependencies.
+search, pinned items, snippets, a paste stack and quick actions. No external dependencies,
+no accounts, no network except an optional update check. Everything stays on your Mac,
+encrypted.
 
 ## Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Your history, next to the pointer</h3>
+      Text, rich text, links, images, files and colors, with the app they came from.
+      The last ten items are a <kbd>⌘1</kbd>…<kbd>⌘0</kbd> away; rest on one for a
+      floating preview. Light and dark, following your system.
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/popup-dark.png">
+        <img src="docs/images/popup-light.png" width="400" alt="The Prism popup menu">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/search.gif" width="400" alt="Typing in the search field filters the history as you type">
+    </td>
+    <td width="50%" valign="top">
+      <h3>Find anything as you type</h3>
+      Substring and fuzzy search that ignores accents and case, across history and
+      snippets, plus filters by type (text, images, links, colors, files, pinned).
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Paste stack</h3>
+      Press <kbd>⌃⇧C</kbd>, copy several things, then paste them one by one with
+      <kbd>⌃⌘V</kbd>: perfect for filling forms. First copied, first pasted (or reversed).
+      Your clipboard is restored after each paste, so normal <kbd>⌘C</kbd>/<kbd>⌘V</kbd> are
+      never affected, and the stack lives in memory only.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/paste-stack-form.gif" width="430" alt="Copying four contact fields into the paste stack and pasting them into a form, one per field">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/quick-actions-json.gif" width="430" alt="Pressing ⌘K on a JSON item and choosing Format JSON pastes it pretty-printed">
+    </td>
+    <td width="50%" valign="top">
+      <h3>Quick actions with <kbd>⌘K</kbd></h3>
+      Format or minify JSON, change case (UPPERCASE, camelCase, snake_case…), trim, join,
+      sort or dedupe lines, count words, convert colors (HEX, <code>rgb()</code>,
+      <code>hsl()</code>, SwiftUI), strip tracking parameters from URLs, Base64/URL
+      encode and decode. The result is pasted (<kbd>⌥↩</kbd> copies it); the history item
+      stays as it was.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Secrets stay secret</h3>
+      Tokens, API keys, private keys, JWTs, passwords and card numbers are detected,
+      masked everywhere (<code>ghp_••••••a3f</code>) and deleted after a few minutes unless
+      pinned. Password managers and concealed clipboard content are ignored entirely.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/sensitive.png" width="430" alt="A GitHub token in the history, masked in the list and in the preview">
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/shortcut-recorder.png" width="430" alt="Recording a new global shortcut in Settings › General">
+    </td>
+    <td width="50%" valign="top">
+      <h3>Make it yours</h3>
+      Record any global shortcut, choose how much history to keep, paste automatically or
+      always as plain text, pick an accent color, exclude apps, organize snippets in
+      folders, and use it in English or Spanish.
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-general-dark.png">
+    <img src="docs/images/settings-general-light.png" width="720" alt="Prism Settings, General pane">
+  </picture>
+</p>
+
+<details>
+<summary><b>All features</b></summary>
 
 - **Smart history**: plain text, rich text, links, images, files and hex colors
   (`#RRGGBB` / `#RGB`) with a color swatch. Remembers the source app.
@@ -34,40 +127,18 @@ search, pinned items and snippets. No external dependencies.
 - **Snippets** organized in folders.
 - **Auto-paste** into the active app (with Accessibility access).
 - **Paste as plain text** with <kbd>⌥↩</kbd> or <kbd>⌥</kbd>-click (or always, from Settings).
-- **Paste stack**: press <kbd>⌃⇧C</kbd> (or "Start Paste Stack" in the menu bar), copy
-  several things, then paste them one by one with <kbd>⌃⌘V</kbd>. First copied, first pasted
-  (or reversed). Your clipboard is restored after each paste, so normal <kbd>⌘C</kbd>/<kbd>⌘V</kbd>
-  are never affected; the stack lives in memory only and stops when empty or idle.
-- **Quick actions** (<kbd>⌘K</kbd> or right-click › Actions): change case (UPPERCASE,
-  camelCase, snake_case…), trim or join lines, sort/dedupe lines, count words, format or
-  minify JSON, convert colors (HEX, `rgb()`, `hsl()`, SwiftUI, `0xRRGGBB`), strip tracking
-  parameters from URLs, Base64/URL encode and decode, reveal files in Finder. The result is
-  pasted (<kbd>⌥</kbd> copies it instead); the history item stays as it was.
-- **Any global shortcut**: click the recorder in Settings › General and press a combination.
-- **Sensitive data detection**: tokens, API keys, private keys, JWTs, passwords and card
-  numbers are masked (`ghp_••••••a3f`) and deleted automatically after a few minutes
-  unless pinned.
-- **Encrypted at rest**: history and snippets are stored encrypted with a key kept in your
-  Keychain (see [Security](#security)).
+- **Paste stack** (<kbd>⌃⇧C</kbd>, then <kbd>⌃⌘V</kbd>), in order or reversed; stops when
+  empty or idle.
+- **Quick actions** (<kbd>⌘K</kbd> or right-click › Actions), including reveal in Finder for files.
+- **Any global shortcut**, recorded in Settings › General.
+- **Sensitive data detection** with masking and automatic deletion.
+- **Encrypted at rest** with a key kept in your Keychain (see [Security and privacy](#security-and-privacy)).
 - **Privacy**: ignores password managers (1Password, Bitwarden, Keychain Access…) and
   content marked as concealed/transient (`org.nspasteboard.ConcealedType`, etc.).
-  Everything is stored locally.
 - **English and Spanish**, following the system language or chosen in Settings › General.
 - Pause capture, configurable history limit, open at login, accent color.
 
-## Installation
-
-1. Download `Prism-x.y.z.dmg` from
-   **[Releases](https://github.com/Nonillo/Prism/releases/latest)**.
-2. Drag Prism to **Applications**.
-3. The app isn't notarized by Apple: the first time, open it from
-   **System Settings → Privacy & Security → "Open Anyway"**, or run
-   `xattr -dr com.apple.quarantine /Applications/Prism.app`.
-4. Grant **Accessibility** access for auto-paste.
-
-Step-by-step instructions are in **[docs/INSTALL.md](docs/INSTALL.md)**.
-
-Requires macOS 26 or later.
+</details>
 
 ## Shortcuts
 
@@ -92,6 +163,55 @@ Requires macOS 26 or later.
 
 From the menu bar icon: the 10 most recent items (keys <kbd>1</kbd>…<kbd>0</kbd>; hold
 <kbd>⌥</kbd> to paste as plain text), Settings, Pause Capture, Clear History and Quit.
+
+## Installation
+
+1. Download `Prism-x.y.z.dmg` from
+   **[Releases](https://github.com/Nonillo/Prism/releases/latest)**.
+2. Drag Prism to **Applications**.
+3. The app isn't notarized by Apple: the first time, open it from
+   **System Settings → Privacy & Security → "Open Anyway"**, or run
+   `xattr -dr com.apple.quarantine /Applications/Prism.app`.
+4. Grant **Accessibility** access for auto-paste.
+
+Step-by-step instructions are in **[docs/INSTALL.md](docs/INSTALL.md)**.
+
+Requires macOS 26 or later.
+
+## Security and privacy
+
+- **Encryption at rest.** Clipboard contents (text, rich text, images, thumbnails, file
+  paths, colors) and snippet titles and bodies are encrypted with AES-256-GCM (CryptoKit)
+  before they reach the store. The 256-bit key is created on first launch and kept in
+  your login Keychain as a generic password (service `dev.local.prism`, accessible after
+  first unlock, this device only). It never leaves the Keychain except in memory.
+- **What stays in clear**: metadata only. Dates, item kind, image size, byte size,
+  source app, pin and sensitive flags, copy count, snippet folder names and a keyed
+  HMAC-SHA256 of the content (used to avoid duplicates; it reveals nothing without the key).
+- **Search** decrypts items into an in-memory cache; nothing decrypted is written to disk.
+  About 200 items decrypt in ~3 ms.
+- **Upgrading from 1.0.0** encrypts the existing plaintext history in place on first
+  launch, then checkpoints and vacuums the SQLite store so the old plaintext pages are
+  overwritten.
+- **Sensitive data** (Settings › General › Privacy): GitHub/GitLab/Slack/Stripe/AWS/OpenAI/
+  Anthropic tokens, private keys, JWTs, `password=`/`secret=` assignments and card numbers
+  (Luhn-checked) are flagged, masked in the list, the preview and search, and deleted after
+  1/5/15/60 minutes (default 5) unless pinned. Pinning one asks for confirmation.
+- **Keychain access**: the item belongs to Prism's signature. Because Prism is self-signed
+  (no Apple Team ID), macOS may ask once after an update whether the new build can use the
+  key; choose *Always Allow*. If the key can't be read, Prism doesn't create a new one: it
+  leaves the saved history untouched and keeps new copies in memory until it quits.
+- **Testing without touching your data**: `PRISM_DATA_DIR` (store directory),
+  `PRISM_KEYCHAIN_SERVICE` (Keychain service) and `PRISM_DEFAULTS_SUITE` (preferences)
+  redirect everything to a scratch location.
+
+### Data and permissions
+
+- History and snippets: `~/Library/Application Support/Prism/Prism.store` (encrypted).
+- **Accessibility**: only used to simulate <kbd>⌘V</kbd>. Without it, Prism copies the
+  item and you paste it yourself. Settings › General shows the live status.
+- **Open at login**: `SMAppService`; may require approval in
+  System Settings › General › Login Items.
 
 ## Building from source
 
@@ -131,7 +251,14 @@ security set-key-partition-list -S apple-tool:,apple:,codesign: -s -D "Prism Loc
 keychain), `PRISM_ALLOW_ADHOC=1` (allow ad-hoc if the identity fails) and
 `PRISM_UPDATE_FEED_URL`.
 
-## Localization
+### Screenshots
+
+The images in this README come from a demo build with fictional data. See
+[docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) to regenerate them with
+`./scripts/make-screenshots.sh`.
+
+<details>
+<summary><b>Localization</b></summary>
 
 English is the development language. Strings live in the
 [`Resources/Localizable.xcstrings`](Resources/Localizable.xcstrings) string catalog, which
@@ -149,7 +276,10 @@ The in-app language picker (Settings › General › Language: System / English 
 stores `AppleLanguages` in Prism's own defaults domain (or removes it for System) and
 relaunches the app.
 
-## Publishing a release
+</details>
+
+<details>
+<summary><b>Publishing a release</b></summary>
 
 1. Bump `VERSION` (`VERSION=` → CFBundleShortVersionString, `BUILD=` →
    CFBundleVersion) and commit.
@@ -178,7 +308,10 @@ You can also build everything locally with `./release.sh`, which leaves in `dist
 | `SHA256SUMS` | SHA-256 checksums of the DMG and the ZIP. |
 | `README.txt`, `INSTALL.md` | Installation instructions. |
 
-## Updates
+</details>
+
+<details>
+<summary><b>Updates</b></summary>
 
 In **Settings › About › Check for Updates**, Prism queries `PrismUpdateFeedURL` (by default
 `https://api.github.com/repos/Nonillo/Prism/releases/latest`), compares versions and offers
@@ -199,65 +332,46 @@ can host on any static HTTPS host:
 To use another feed: `PRISM_UPDATE_FEED_URL="https://example.com/prism/update.json" ./release.sh`
 (an empty string hides the feature).
 
-## Security
+</details>
 
-- **Encryption at rest.** Clipboard contents (text, rich text, images, thumbnails, file
-  paths, colors) and snippet titles and bodies are encrypted with AES-256-GCM (CryptoKit)
-  before they reach the store. The 256-bit key is created on first launch and kept in
-  your login Keychain as a generic password (service `dev.local.prism`, accessible after
-  first unlock, this device only). It never leaves the Keychain except in memory.
-- **What stays in clear**: metadata only. Dates, item kind, image size, byte size,
-  source app, pin and sensitive flags, copy count, snippet folder names and a keyed
-  HMAC-SHA256 of the content (used to avoid duplicates; it reveals nothing without the key).
-- **Search** decrypts items into an in-memory cache; nothing decrypted is written to disk.
-  About 200 items decrypt in ~3 ms.
-- **Upgrading from 1.0.0** encrypts the existing plaintext history in place on first
-  launch, then checkpoints and vacuums the SQLite store so the old plaintext pages are
-  overwritten.
-- **Sensitive data** (Settings › General › Privacy): GitHub/GitLab/Slack/Stripe/AWS/OpenAI/
-  Anthropic tokens, private keys, JWTs, `password=`/`secret=` assignments and card numbers
-  (Luhn-checked) are flagged, masked in the list, the preview and search, and deleted after
-  1/5/15/60 minutes (default 5) unless pinned. Pinning one asks for confirmation.
-- **Keychain access**: the item belongs to Prism's signature. Because Prism is self-signed
-  (no Apple Team ID), macOS may ask once after an update whether the new build can use the
-  key; choose *Always Allow*. If the key can't be read, Prism doesn't create a new one: it
-  leaves the saved history untouched and keeps new copies in memory until it quits.
-- **Testing without touching your data**: `PRISM_DATA_DIR` (store directory),
-  `PRISM_KEYCHAIN_SERVICE` (Keychain service) and `PRISM_DEFAULTS_SUITE` (preferences)
-  redirect everything to a scratch location.
-
-## Data and permissions
-
-- History and snippets: `~/Library/Application Support/Prism/Prism.store` (encrypted).
-- **Accessibility**: only used to simulate <kbd>⌘V</kbd>. Without it, Prism copies the
-  item and you paste it yourself. Settings › General shows the live status.
-- **Open at login**: `SMAppService`; may require approval in
-  System Settings › General › Login Items.
-
-## Project layout
+<details>
+<summary><b>Project layout</b></summary>
 
 ```
 Prism/
 ├── Package.swift            # SPM, macOS 26, Swift 6 (MainActor default isolation)
 ├── VERSION                  # version and build number (single source of truth)
 ├── build.sh · release.sh    # build/sign · DMG + ZIP + SHA256SUMS
-├── scripts/                 # signing certificate helpers, localization check
+├── scripts/                 # signing certificate helpers, localization check, screenshots
 ├── .github/workflows/       # CI and tag-triggered release
 ├── Resources/               # Info.plist, Localizable.xcstrings, README.txt template
 ├── Tools/                   # icon and DMG background generators
-├── docs/                    # INSTALL.md, icon
+├── docs/                    # INSTALL.md, SCREENSHOTS.md, icon, images/ (README media)
 └── Sources/Prism/
-    ├── App/                 # main.swift, AppDelegate (menu bar, hotkey)
+    ├── App/                 # main.swift, AppDelegate (menu bar, hotkeys)
     ├── PasteStack/          # paste stack, pasteboard snapshot/restore, HUD
     ├── Transform/           # pure text/JSON/color/URL transforms behind quick actions
     ├── Security/            # sensitive data detector, AES-GCM cipher, Keychain key, vault
     ├── Models/              # ClipItem, Snippet/SnippetFolder (SwiftData), kinds and filters
-    ├── Services/            # clipboard, storage, hotkey (Carbon), pasting, Accessibility,
+    ├── Services/            # clipboard, storage, hotkeys (Carbon), pasting, Accessibility,
     │                        # preferences, language, login item, updates
     ├── Utilities/           # hex colors, fuzzy search, relative time, icons
-    └── Views/               # popup menu, preview, Settings, components
+    ├── Views/               # popup menu, preview, Settings, components
+    └── Demo/                # screenshot demo mode (only compiled with PRISM_DEMO_BUILD=1)
 Tests/PrismTests/            # detector, cipher, transform and paste stack tests (swift test)
 ```
+
+</details>
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening a pull request:
+
+1. `swift test` passes and the build has no warnings (`./build.sh`).
+2. New user-facing strings are in English with a Spanish translation
+   (`./scripts/check-localizations.sh`).
+3. If the UI changed, regenerate the affected images (`./scripts/make-screenshots.sh <shot>`)
+   and check them before committing.
 
 ## License
 
