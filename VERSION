@@ -1,4 +1,4 @@
 # Single source of truth for Prism's version (read by build.sh).
 # VERSION → CFBundleShortVersionString · BUILD → CFBundleVersion (bump it on every release)
-VERSION=1.0.0
-BUILD=1
+VERSION=1.0.1
+BUILD=2
