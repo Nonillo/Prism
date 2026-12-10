@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panelController = PanelController()
         setupMainMenu()
         setupStatusItem()
-        registerHotKey()
+        registerHotKeys()
         ClipboardMonitor.shared.start()
 
         if !prefs.hasCompletedOnboarding {
@@ -38,30 +38,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Hotkey
 
-    /// Registers `hotKey` (default: the saved one) and returns the Carbon status.
+    /// Registers `slot` with `hotKey` (default: the saved one) and returns the Carbon status.
     @discardableResult
-    func registerHotKey(_ hotKey: HotKey? = nil) -> OSStatus {
-        let status = HotKeyManager.shared.register(hotKey ?? prefs.hotKey) { [weak self] in
-            self?.panelController.toggle()
+    private func registerHotKey(_ slot: HotKeySlot, _ hotKey: HotKey? = nil) -> OSStatus {
+        HotKeyManager.shared.register(hotKey ?? prefs.hotKey(for: slot), for: slot) { [weak self] in
+            self?.hotKeyFired(slot)
         }
-        menu.update()
-        return status
     }
 
-    /// Switches to a new shortcut live. If it can't be registered (e.g. another app owns it),
-    /// the previous shortcut stays active and `false` is returned.
-    func applyHotKey(_ hotKey: HotKey) -> Bool {
-        if registerHotKey(hotKey) == noErr {
-            prefs.hotKey = hotKey
-            return true
+    /// Registers every shortcut that should be live. The "paste next" shortcut only exists
+    /// while the paste stack is active, so ⌃⌘V is left alone for other apps the rest of the time.
+    func registerHotKeys() {
+        registerHotKey(.popup)
+        registerHotKey(.stackToggle)
+        if PasteStack.shared.isActive {
+            registerHotKey(.stackPaste)
+        } else {
+            HotKeyManager.shared.unregister(.stackPaste)
         }
-        registerHotKey(prefs.hotKey)
-        return false
     }
 
-    /// Temporarily disables the global shortcut (while recording a new one).
-    func suspendHotKey() {
-        HotKeyManager.shared.unregister()
+    private func hotKeyFired(_ slot: HotKeySlot) {
+        switch slot {
+        case .popup: panelController.toggle()
+        case .stackToggle: PasteStack.shared.toggle()
+        case .stackPaste: PasteStack.shared.pasteNext()
+        }
+    }
+
+    /// Switches `slot` to a new shortcut live. If it can't be registered, the previous one
+    /// stays active and `false` is returned. All shortcuts are re-registered afterwards
+    /// (they're suspended while recording).
+    func applyHotKey(_ hotKey: HotKey, for slot: HotKeySlot) -> Bool {
+        let isLive = slot != .stackPaste || PasteStack.shared.isActive
+        var ok = true
+        if isLive {
+            ok = registerHotKey(slot, hotKey) == noErr
+            HotKeyManager.shared.unregister(slot)
+        }
+        if ok { prefs.setHotKey(hotKey, for: slot) }
+        registerHotKeys()
+        return ok
+    }
+
+    /// Temporarily disables all global shortcuts (while recording a new one).
+    func suspendHotKeys() {
+        HotKeyManager.shared.unregisterAll()
+    }
+
+    // MARK: - Paste stack
+
+    func stackDidChangeState() {
+        registerHotKeys()
+        refreshStatusIcon()
+    }
+
+    func stackDidChangeCount() {
+        refreshStatusIcon()
     }
 
     // MARK: - Main menu (needed for ⌘C/⌘V/⌘Z in text fields)
@@ -115,8 +148,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
     }
 
+    /// Icon plus, while the paste stack is active, its item count next to it.
     func refreshStatusIcon() {
-        statusItem.button?.image = StatusIcon.make(paused: prefs.isPaused)
+        guard let button = statusItem?.button else { return }
+        button.image = StatusIcon.make(paused: prefs.isPaused)
+        let stack = PasteStack.shared
+        if stack.isActive {
+            button.attributedTitle = NSAttributedString(string: "\(stack.count)", attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
+                .baselineOffset: 0.5
+            ])
+            button.imagePosition = .imageLeading
+            button.toolTip = String(localized: "Paste Stack · \(stack.count) items")
+        } else {
+            button.title = ""
+            button.imagePosition = .imageOnly
+            button.toolTip = "Prism"
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -156,6 +204,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let hotkeyHint = prefs.hotKey.display
         open.attributedTitle = attributedTitle(open.title, hint: hotkeyHint)
         menu.addItem(open)
+
+        let stack = PasteStack.shared
+        if stack.isActive {
+            let stop = NSMenuItem(title: String(localized: "Stop Paste Stack"), action: #selector(toggleStack), keyEquivalent: "")
+            stop.target = self
+            stop.image = NSImage(systemSymbolName: "stop.circle", accessibilityDescription: nil)
+            stop.attributedTitle = attributedTitle(stop.title, hint: String(localized: "\(stack.count) items") + "  " + prefs.stackToggleHotKey.display)
+            menu.addItem(stop)
+            let reverse = NSMenuItem(title: String(localized: "Reverse Order"), action: #selector(toggleStackOrder), keyEquivalent: "")
+            reverse.target = self
+            reverse.state = prefs.stackReverseOrder ? .on : .off
+            reverse.indentationLevel = 1
+            menu.addItem(reverse)
+        } else {
+            let start = NSMenuItem(title: String(localized: "Start Paste Stack"), action: #selector(toggleStack), keyEquivalent: "")
+            start.target = self
+            start.image = NSImage(systemSymbolName: "square.stack.3d.up", accessibilityDescription: nil)
+            start.attributedTitle = attributedTitle(start.title, hint: prefs.stackToggleHotKey.display)
+            menu.addItem(start)
+        }
 
         let settings = NSMenuItem(title: String(localized: "Settings…"), action: #selector(openSettingsAction), keyEquivalent: ",")
         settings.target = self
@@ -204,6 +272,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         PasteService.write(item, plainText: plain)
         store.touch(item)
         PasteService.pasteIntoFrontApp(previousApp: front)
+    }
+
+    @objc private func toggleStack() {
+        PasteStack.shared.toggle()
+    }
+
+    @objc private func toggleStackOrder() {
+        prefs.stackReverseOrder.toggle()
     }
 
     @objc private func openPanel() {

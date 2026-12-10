@@ -86,6 +86,34 @@ final class Preferences {
             defaults.set(Int(hotKey.carbonModifiers), forKey: "hotKeyModifiers")
         }
     }
+    var stackToggleHotKey: HotKey {
+        didSet { Self.store(stackToggleHotKey, prefix: "stackToggle", in: defaults) }
+    }
+    var stackPasteHotKey: HotKey {
+        didSet { Self.store(stackPasteHotKey, prefix: "stackPaste", in: defaults) }
+    }
+    /// Paste the most recently copied stack item first.
+    var stackReverseOrder: Bool { didSet { defaults.set(stackReverseOrder, forKey: "stackReverse") } }
+    /// Minutes without copying or pasting before the paste stack stops (0 = never).
+    var stackIdleMinutes: Int { didSet { defaults.set(stackIdleMinutes, forKey: "stackIdleMinutes") } }
+    static let stackIdleChoices = [0, 5, 10, 30]
+
+    func hotKey(for slot: HotKeySlot) -> HotKey {
+        switch slot {
+        case .popup: hotKey
+        case .stackToggle: stackToggleHotKey
+        case .stackPaste: stackPasteHotKey
+        }
+    }
+
+    func setHotKey(_ hotKey: HotKey, for slot: HotKeySlot) {
+        switch slot {
+        case .popup: self.hotKey = hotKey
+        case .stackToggle: stackToggleHotKey = hotKey
+        case .stackPaste: stackPasteHotKey = hotKey
+        }
+    }
+
     var alwaysPastePlainText: Bool { didSet { defaults.set(alwaysPastePlainText, forKey: "alwaysPlainText") } }
     var detectSensitiveData: Bool { didSet { defaults.set(detectSensitiveData, forKey: "detectSensitive") } }
     /// Minutes before unpinned sensitive items are deleted (0 = never).
@@ -112,7 +140,9 @@ final class Preferences {
             "onboarding": false,
             "alwaysPlainText": false,
             "detectSensitive": true,
-            "sensitiveExpiryMinutes": 5
+            "sensitiveExpiryMinutes": 5,
+            "stackReverse": false,
+            "stackIdleMinutes": 10
         ])
         historyLimit = defaults.integer(forKey: "historyLimit")
         captureImages = defaults.bool(forKey: "captureImages")
@@ -121,6 +151,10 @@ final class Preferences {
         showPreview = defaults.bool(forKey: "showPreview")
         accent = AccentChoice(rawValue: defaults.string(forKey: "accent") ?? "") ?? .prism
         hotKey = Self.loadHotKey(from: defaults)
+        stackToggleHotKey = Self.loadHotKey(prefix: "stackToggle", fallback: HotKeySlot.stackToggle.defaultHotKey, from: defaults)
+        stackPasteHotKey = Self.loadHotKey(prefix: "stackPaste", fallback: HotKeySlot.stackPaste.defaultHotKey, from: defaults)
+        stackReverseOrder = defaults.bool(forKey: "stackReverse")
+        stackIdleMinutes = defaults.integer(forKey: "stackIdleMinutes")
         alwaysPastePlainText = defaults.bool(forKey: "alwaysPlainText")
         detectSensitiveData = defaults.bool(forKey: "detectSensitive")
         sensitiveExpiryMinutes = defaults.integer(forKey: "sensitiveExpiryMinutes")
@@ -146,6 +180,18 @@ final class Preferences {
         defaults.set(Int(migrated.carbonModifiers), forKey: "hotKeyModifiers")
         defaults.removeObject(forKey: "hotKey")
         return migrated
+    }
+
+    private static func loadHotKey(prefix: String, fallback: HotKey, from defaults: UserDefaults) -> HotKey {
+        guard defaults.object(forKey: prefix + "KeyCode") != nil else { return fallback }
+        let candidate = HotKey(keyCode: UInt32(defaults.integer(forKey: prefix + "KeyCode")),
+                               carbonModifiers: UInt32(defaults.integer(forKey: prefix + "Modifiers")))
+        return candidate.isValid ? candidate : fallback
+    }
+
+    private static func store(_ hotKey: HotKey, prefix: String, in defaults: UserDefaults) {
+        defaults.set(Int(hotKey.keyCode), forKey: prefix + "KeyCode")
+        defaults.set(Int(hotKey.carbonModifiers), forKey: prefix + "Modifiers")
     }
 
     func isExcluded(_ bundleID: String?) -> Bool {

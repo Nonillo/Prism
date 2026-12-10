@@ -59,6 +59,30 @@ struct GeneralSettingsView: View {
             }
 
             Section {
+                LabeledContent("Start or stop") {
+                    HotKeyRecorder(slot: .stackToggle, label: "Start or stop")
+                }
+                LabeledContent("Paste next item") {
+                    HotKeyRecorder(slot: .stackPaste, label: "Paste next item")
+                }
+                Toggle("Reverse order (last copied first)", isOn: $prefs.stackReverseOrder)
+                Picker("Stop after inactivity", selection: $prefs.stackIdleMinutes) {
+                    ForEach(Preferences.stackIdleChoices, id: \.self) { minutes in
+                        if minutes == 0 {
+                            Text("Never").tag(minutes)
+                        } else {
+                            Text("\(minutes) min").tag(minutes)
+                        }
+                    }
+                }
+            } header: {
+                Text("Paste Stack")
+            } footer: {
+                Text("Start the stack, copy several things, then paste them one by one with the “Paste next item” shortcut. Your clipboard is put back after each paste, so ⌘C and ⌘V keep working as usual. The stack is kept in memory only.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section {
                 Toggle("Detect sensitive data", isOn: $prefs.detectSensitiveData)
                 Picker("Delete sensitive items after", selection: $prefs.sensitiveExpiryMinutes) {
                     ForEach(Preferences.sensitiveExpiryChoices, id: \.self) { minutes in

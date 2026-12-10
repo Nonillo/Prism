@@ -2,10 +2,18 @@ import SwiftUI
 import AppKit
 import Carbon.HIToolbox
 
-/// Click, then press a key combination. Esc cancels, ⌫ resets to the default (⇧⌘V).
+/// Click, then press a key combination. Esc cancels, ⌫ resets to the slot's default.
 struct HotKeyRecorder: View {
-    @State private var model = HotKeyRecorderModel()
+    let slot: HotKeySlot
+    let label: LocalizedStringKey
+    @State private var model: HotKeyRecorderModel
     private var prefs: Preferences { .shared }
+
+    init(slot: HotKeySlot = .popup, label: LocalizedStringKey = "Global shortcut") {
+        self.slot = slot
+        self.label = label
+        _model = State(initialValue: HotKeyRecorderModel(slot: slot))
+    }
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
@@ -22,7 +30,7 @@ struct HotKeyRecorder: View {
                             ForEach(HotKey.modifierSymbols(model.liveModifiers), id: \.self) { KeyCap(text: $0) }
                         }
                     } else {
-                        ForEach(prefs.hotKey.keys, id: \.self) { KeyCap(text: $0) }
+                        ForEach(prefs.hotKey(for: slot).keys, id: \.self) { KeyCap(text: $0) }
                     }
                 }
                 .frame(minWidth: 110, minHeight: 22)
@@ -37,11 +45,11 @@ struct HotKeyRecorder: View {
             }
             .buttonStyle(.plain)
             .help(Text("Click to record a new shortcut"))
-            .accessibilityLabel(Text("Global shortcut"))
-            .accessibilityValue(Text(verbatim: prefs.hotKey.display))
+            .accessibilityLabel(Text(label))
+            .accessibilityValue(Text(verbatim: prefs.hotKey(for: slot).display))
 
             if model.isRecording {
-                Text("Esc to cancel · ⌫ to reset to ⇧⌘V")
+                Text("Esc to cancel · ⌫ to reset to \(slot.defaultHotKey.display)")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
@@ -60,11 +68,16 @@ struct HotKeyRecorder: View {
 
 @Observable
 final class HotKeyRecorderModel {
+    let slot: HotKeySlot
     private(set) var isRecording = false
     private(set) var liveModifiers: UInt32 = 0
     private(set) var message: String?
 
     @ObservationIgnored private var monitor: Any?
+
+    init(slot: HotKeySlot) {
+        self.slot = slot
+    }
 
     func start() {
         guard !isRecording else { return }
@@ -72,7 +85,7 @@ final class HotKeyRecorderModel {
         liveModifiers = 0
         isRecording = true
         // The current shortcut must not fire (or be swallowed by Carbon) while recording.
-        AppDelegate.shared?.suspendHotKey()
+        AppDelegate.shared?.suspendHotKeys()
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
             let isKeyDown = event.type == .keyDown
             let keyCode = event.keyCode
@@ -89,7 +102,7 @@ final class HotKeyRecorderModel {
     func cancel() {
         guard isRecording else { return }
         finish()
-        AppDelegate.shared?.registerHotKey()
+        AppDelegate.shared?.registerHotKeys()
     }
 
     private func finish() {
@@ -111,7 +124,7 @@ final class HotKeyRecorderModel {
             return true
         }
         if noModifiers && (Int(keyCode) == kVK_Delete || Int(keyCode) == kVK_ForwardDelete) {
-            apply(.default)
+            apply(slot.defaultHotKey)
             return true
         }
         guard candidate.isValid else {
@@ -124,10 +137,14 @@ final class HotKeyRecorderModel {
 
     private func apply(_ hotKey: HotKey) {
         finish()
-        if hotKey != .default, hotKey.isReservedBySystem {
-            AppDelegate.shared?.registerHotKey()
+        let prefs = Preferences.shared
+        if HotKeySlot.allCases.contains(where: { $0 != slot && prefs.hotKey(for: $0) == hotKey }) {
+            AppDelegate.shared?.registerHotKeys()
+            message = String(localized: "\(hotKey.display) is already used by another Prism shortcut.")
+        } else if hotKey != slot.defaultHotKey, hotKey.isReservedBySystem {
+            AppDelegate.shared?.registerHotKeys()
             message = String(localized: "\(hotKey.display) is already used by a macOS shortcut. Try a different one.")
-        } else if AppDelegate.shared?.applyHotKey(hotKey) == false {
+        } else if AppDelegate.shared?.applyHotKey(hotKey, for: slot) == false {
             message = String(localized: "Prism couldn’t register \(hotKey.display). Try a different shortcut.")
         } else {
             message = nil

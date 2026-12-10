@@ -172,6 +172,54 @@ final class PanelController {
         PasteService.pasteIntoFrontApp(previousApp: target)
     }
 
+    /// Pastes an item waiting in the paste stack (out of order) and removes it from the stack.
+    func pasteStackItem(_ item: StackItem) {
+        let target = previousApp
+        hide()
+        if let target, target != NSRunningApplication.current { target.activate() }
+        PasteStack.shared.paste(id: item.id)
+    }
+
+    /// Runs a quick action. Text results are pasted (respecting auto-paste) or, with
+    /// `copyOnly` (⌥), copied. Informational results are returned for the menu to show.
+    /// The history item itself is never modified.
+    func perform(_ action: QuickAction, on subject: ActionSubject, copyOnly: Bool) -> String? {
+        guard let result = action.run(subject) else {
+            HUDController.shared.show(String(localized: "This action doesn’t apply to this item"), symbol: "exclamationmark.circle")
+            return nil
+        }
+        switch result {
+        case .info(let text):
+            return text
+        case .text(let text):
+            PasteService.write(text: text)
+            let target = previousApp
+            hide()
+            if copyOnly || !PasteService.pasteIntoFrontApp(previousApp: target) {
+                HUDController.shared.show(String(localized: "Copied"), symbol: "doc.on.clipboard")
+            }
+        case .copy(let text):
+            PasteService.write(text: text)
+            hide()
+            HUDController.shared.show(String(localized: "Copied"), symbol: "doc.on.clipboard")
+        case .open(let url):
+            hide()
+            NSWorkspace.shared.open(url)
+        case .reveal(let urls):
+            hide()
+            NSWorkspace.shared.activateFileViewerSelecting(urls)
+        }
+        return nil
+    }
+
+    /// Runs an action chosen from the right-click "Actions" submenu (⌥ copies).
+    func performFromMenu(_ action: QuickAction, on entry: PanelEntry) {
+        let copyOnly = NSEvent.modifierFlags.contains(.option)
+        if let info = perform(action, on: PanelViewModel.subject(for: entry), copyOnly: copyOnly) {
+            HUDController.shared.show(info, symbol: "number", duration: .milliseconds(2600))
+        }
+    }
+
     /// Pins/unpins; pinning a sensitive item asks first (the popup closes for the alert).
     func togglePin(_ item: ClipItem) {
         if item.isSensitive && !item.isPinned {
@@ -205,6 +253,19 @@ final class PanelController {
     private func handle(keyCode: UInt16, flags: NSEvent.ModifierFlags, chars: String) -> Bool {
         let command = flags.contains(.command)
 
+        if viewModel.actionMenu != nil {
+            switch keyCode {
+            case 53: viewModel.closeActions(); return true                       // esc
+            case 125: viewModel.moveActionSelection(1); return true              // ↓
+            case 126: viewModel.moveActionSelection(-1); return true             // ↑
+            case 36, 76: viewModel.runSelectedAction(copyOnly: flags.contains(.option)); return true
+            default:
+                if command && chars == "k" { viewModel.closeActions(); return true }
+                if command && chars == "w" { hide(); return true }
+                return false // typing goes to the action filter field
+            }
+        }
+
         switch keyCode {
         case 53: // esc
             if !viewModel.query.isEmpty { viewModel.query = "" } else { hide() }
@@ -228,6 +289,7 @@ final class PanelController {
         }
         switch chars {
         case "p": viewModel.togglePinSelected(); return true
+        case "k": viewModel.toggleActions(); return true
         case ",":
             hide()
             AppDelegate.shared?.openSettings(.general)

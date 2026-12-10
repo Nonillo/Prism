@@ -6,6 +6,7 @@ struct PanelView: View {
     nonisolated static let coordinateSpace = "prism.popup"
     @Bindable var model: PanelViewModel
     @FocusState private var searchFocused: Bool
+    @FocusState private var actionFieldFocused: Bool
     @Namespace private var selectionNamespace
     @Namespace private var filterNamespace
 
@@ -24,6 +25,13 @@ struct PanelView: View {
                 .padding(.vertical, 6)
             Divider().opacity(0.4)
             list(rows, selectedID: selectedID)
+                .overlay {
+                    if model.actionMenu != nil {
+                        ActionMenuView(model: model, focused: $actionFieldFocused)
+                            .padding(6)
+                            .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                    }
+                }
             Divider().opacity(0.4)
             footer
         }
@@ -38,8 +46,12 @@ struct PanelView: View {
         .tint(accent)
         .animation(.spring(response: 0.22, dampingFraction: 0.86), value: selectedID)
         .animation(.spring(response: 0.26, dampingFraction: 0.88), value: model.expanded)
-        .onChange(of: PanelViewModel.preferredHeight(for: rows), initial: true) { _, height in
+        .animation(.easeOut(duration: 0.14), value: model.actionMenu != nil)
+        .onChange(of: model.preferredHeight(for: rows), initial: true) { _, height in
             model.controller?.updateHeight(height)
+        }
+        .onChange(of: model.actionMenu != nil) { _, open in
+            if open { actionFieldFocused = true } else { searchFocused = true }
         }
         .onChange(of: model.openToken) { searchFocused = true }
         .onAppear { searchFocused = true }
@@ -146,7 +158,25 @@ struct PanelView: View {
 
     @ViewBuilder
     private func rowView(_ row: PopupRow, isSelected: Bool) -> some View {
-        if case .header(let title) = row {
+        if case .stackHeader(let count) = row {
+            HStack(spacing: 6) {
+                Image(systemName: "square.stack.3d.up.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(accent)
+                Text("Paste Stack · \(count) items")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                Button("Stop") { PasteStack.shared.stop() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(accent)
+                    .help(Text("Stop Paste Stack"))
+            }
+            .padding(.horizontal, 8)
+            .frame(height: PanelViewModel.headerHeight, alignment: .bottom)
+            .padding(.bottom, 2)
+        } else if case .header(let title) = row {
             Text(verbatim: title)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
@@ -174,7 +204,26 @@ struct PanelView: View {
 
     @ViewBuilder
     private func contextMenu(for row: PopupRow) -> some View {
+        if let item = row.stackItem {
+            Button(model.isTrusted && prefs.autoPaste ? "Paste" : "Copy") { model.controller?.pasteStackItem(item) }
+            Button("Remove from Stack") { PasteStack.shared.remove(item.id) }
+            Divider()
+            Button("Stop Paste Stack") { PasteStack.shared.stop() }
+        }
         if let entry = row.entry {
+            let actions = QuickAction.actions(for: PanelViewModel.subject(for: entry))
+            if !actions.isEmpty {
+                Menu("Actions") {
+                    ForEach(actions) { action in
+                        Button {
+                            model.controller?.performFromMenu(action, on: entry)
+                        } label: {
+                            Label(action.title, systemImage: action.symbol)
+                        }
+                    }
+                }
+                Divider()
+            }
             Button(model.isTrusted && prefs.autoPaste ? "Paste" : "Copy") { model.controller?.paste(entry) }
             if case .clip(let item) = entry, item.supportsPlainText, !prefs.alwaysPastePlainText {
                 Button("Paste as Plain Text") { model.controller?.paste(entry, plainText: true) }
@@ -209,8 +258,8 @@ struct PanelView: View {
             if !prefs.alwaysPastePlainText {
                 hint("⌥↩", "plain text")
             }
+            hint("⌘K", "actions")
             hint("⌘P", "pin")
-            hint("⌘⌫", "delete")
             Spacer(minLength: 0)
             if !model.isTrusted && prefs.autoPaste {
                 Button {

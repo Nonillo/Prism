@@ -126,6 +126,7 @@ final class ClipboardMonitor {
         clip.sourceBundleID = source?.bundleID
         clip.sourceAppName = source?.name
         DataStore.shared.record(clip)
+        PasteStack.shared.collect(clip)
     }
 
     /// If the app changed during the interval, the copy most likely happened in the app that

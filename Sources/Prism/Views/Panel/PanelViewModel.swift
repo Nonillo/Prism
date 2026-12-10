@@ -21,9 +21,18 @@ enum PopupRow: Identifiable {
     case entry(PanelEntry, shortcut: Int?, indent: Bool)
     case group(id: String, title: String, count: Int, expanded: Bool)
     case folder(SnippetFolder, expanded: Bool)
+    /// "Paste Stack · 3 items" section header (with a Stop button).
+    case stackHeader(count: Int)
+    /// An item waiting in the paste stack, with its position (1 = pasted next).
+    case stackItem(StackItem, position: Int)
+    /// Shown while the stack is active but empty.
+    case stackHint
 
     var id: String {
         switch self {
+        case .stackHeader: "stack-header"
+        case .stackItem(let item, _): "s-\(item.id.uuidString)"
+        case .stackHint: "stack-hint"
         case .header(let title): "hdr-\(title)"
         case .entry(let entry, _, _): "e-\(entry.id.uuidString)"
         case .group(let id, _, _, _): id
@@ -32,8 +41,15 @@ enum PopupRow: Identifiable {
     }
 
     var isSelectable: Bool {
-        if case .header = self { return false }
-        return true
+        switch self {
+        case .header, .stackHeader, .stackHint: false
+        default: true
+        }
+    }
+
+    var stackItem: StackItem? {
+        if case .stackItem(let item, _) = self { return item }
+        return nil
     }
 
     var isExpandable: Bool {
@@ -84,6 +100,19 @@ final class PanelViewModel {
     /// Live Accessibility status (drives the footer hint and the permission icon).
     var isTrusted: Bool { AccessibilityStatus.shared.isTrusted }
 
+    /// The ⌘K action menu for the selected entry, when open.
+    var actionMenu: ActionMenu?
+
+    struct ActionMenu {
+        var entry: PanelEntry
+        var subject: ActionSubject
+        var actions: [QuickAction]
+        var query = ""
+        var selection = 0
+        /// Result of an informational action (word count), shown in the menu.
+        var info: String?
+    }
+
     weak var controller: PanelController?
     private var store: DataStore { .shared }
 
@@ -95,6 +124,15 @@ final class PanelViewModel {
         if !trimmed.isEmpty { return searchRows(base) }
 
         var rows: [PopupRow] = []
+        let stack = PasteStack.shared
+        if stack.isActive && filter == .all {
+            rows.append(.stackHeader(count: stack.count))
+            if stack.items.isEmpty {
+                rows.append(.stackHint)
+            } else {
+                rows += stack.items.enumerated().map { .stackItem($1, position: $0 + 1) }
+            }
+        }
         let pinned = base.filter(\.isPinned)
         let history = filter == .pinned ? [] : base.filter { !$0.isPinned }
 
@@ -176,8 +214,10 @@ final class PanelViewModel {
     /// Preferred popup height for its content.
     static func preferredHeight(for rows: [PopupRow]) -> CGFloat {
         let content = rows.reduce(CGFloat(0)) { sum, row in
-            if case .header = row { return sum + headerHeight }
-            return sum + rowHeight
+            switch row {
+            case .header, .stackHeader: return sum + headerHeight
+            default: return sum + rowHeight
+            }
         }
         return min(maxHeight, max(minHeight, chromeHeight + content))
     }
@@ -198,6 +238,7 @@ final class PanelViewModel {
     }
 
     func prepareForOpen() {
+        actionMenu = nil
         query = ""
         filter = .all
         expanded.removeAll()
@@ -220,7 +261,12 @@ final class PanelViewModel {
         let list = rows
         guard let currentIndex = list.firstIndex(where: { $0.id == selectedRow?.id }) else { return }
         let after = list[(currentIndex + 1)...]
-        if let header = after.firstIndex(where: { if case .header = $0 { return true }; return false }),
+        if let header = after.firstIndex(where: {
+            switch $0 {
+            case .header, .stackHeader: return true
+            default: return false
+            }
+        }),
            let target = list[header...].first(where: \.isSelectable) {
             selectedID = target.id
         } else {
@@ -271,6 +317,8 @@ final class PanelViewModel {
         guard let row = selectedRow else { return }
         if row.isExpandable {
             _ = row.isExpanded ? collapseSelected() : expandSelected()
+        } else if let item = row.stackItem {
+            controller?.pasteStackItem(item)
         } else if let entry = row.entry {
             controller?.paste(entry, plainText: plainText)
         }
@@ -293,6 +341,14 @@ final class PanelViewModel {
     }
 
     func deleteSelected() {
+        if let item = selectedRow?.stackItem {
+            let selectable = rows.filter(\.isSelectable)
+            let index = selectable.firstIndex { $0.id == selectedRow?.id } ?? 0
+            PasteStack.shared.remove(item.id)
+            let remaining = rows.filter(\.isSelectable)
+            selectedID = remaining.isEmpty ? nil : remaining[min(index, remaining.count - 1)].id
+            return
+        }
         guard let entry = selectedEntry else { return }
         let selectable = rows.filter(\.isSelectable)
         let index = selectable.firstIndex { $0.id == selectedRow?.id } ?? 0
@@ -302,6 +358,84 @@ final class PanelViewModel {
         }
         let remaining = rows.filter(\.isSelectable)
         selectedID = remaining.isEmpty ? nil : remaining[min(index, remaining.count - 1)].id
+    }
+
+    // MARK: Quick actions (⌘K)
+
+    /// What the quick actions work on for `entry`.
+    static func subject(for entry: PanelEntry) -> ActionSubject {
+        switch entry {
+        case .snippet(let snippet):
+            return .text(snippet.content)
+        case .clip(let item):
+            switch item.kind {
+            case .color: return .color(hex: item.colorHex ?? item.text ?? "")
+            case .link: return .url(item.text ?? "")
+            case .file: return .files(item.filePaths)
+            case .image: return .none
+            case .text, .richText: return .text(item.text ?? "")
+            }
+        }
+    }
+
+    var filteredActions: [QuickAction] {
+        guard let menu = actionMenu else { return [] }
+        let query = menu.query.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return menu.actions }
+        return menu.actions.filter { FuzzyMatch.score(query, in: $0.title) != nil }
+    }
+
+    func toggleActions() {
+        if actionMenu != nil { closeActions(); return }
+        guard let entry = selectedEntry else { return }
+        let subject = Self.subject(for: entry)
+        controller?.hidePreview()
+        actionMenu = ActionMenu(entry: entry, subject: subject, actions: QuickAction.actions(for: subject))
+    }
+
+    func closeActions() {
+        actionMenu = nil
+    }
+
+    func moveActionSelection(_ delta: Int) {
+        guard var menu = actionMenu else { return }
+        let count = filteredActions.count
+        guard count > 0 else { return }
+        menu.selection = min(max(menu.selection + delta, 0), count - 1)
+        actionMenu = menu
+    }
+
+    func setActionQuery(_ query: String) {
+        guard var menu = actionMenu else { return }
+        menu.query = query
+        menu.selection = 0
+        menu.info = nil
+        actionMenu = menu
+    }
+
+    /// Runs the selected action. `copyOnly` (⌥) copies the result instead of pasting it.
+    func runSelectedAction(copyOnly: Bool) {
+        guard let menu = actionMenu else { return }
+        let actions = filteredActions
+        guard actions.indices.contains(menu.selection) else { return }
+        run(actions[menu.selection], copyOnly: copyOnly)
+    }
+
+    func run(_ action: QuickAction, copyOnly: Bool) {
+        guard let menu = actionMenu else { return }
+        if let info = controller?.perform(action, on: menu.subject, copyOnly: copyOnly) {
+            actionMenu?.info = info
+        } else {
+            actionMenu = nil
+        }
+    }
+
+    /// Height the popup needs, taking the action menu into account.
+    func preferredHeight(for rows: [PopupRow]) -> CGFloat {
+        let base = Self.preferredHeight(for: rows)
+        guard actionMenu != nil else { return base }
+        let visible = CGFloat(min(max(filteredActions.count, 3), 9))
+        return min(Self.maxHeight + 40, max(base, Self.chromeHeight + 64 + visible * 26))
     }
 
     func cycleFilter(_ delta: Int) {

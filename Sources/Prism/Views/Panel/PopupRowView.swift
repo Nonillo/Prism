@@ -49,7 +49,18 @@ struct PopupRowView: View {
                 .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(Color.purple))
         case .entry(let entry, _, _):
             entryIcon(entry)
-        case .header:
+        case .stackItem(let item, let position):
+            Text(verbatim: "\(position)")
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(accent))
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(isSelected ? AnyShapeStyle(.white.opacity(0.2)) : AnyShapeStyle(accent.opacity(0.14))))
+                .accessibilityLabel(Text(item.kind.label))
+        case .stackHint:
+            Image(systemName: "doc.on.doc")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+        case .header, .stackHeader:
             EmptyView()
         }
     }
@@ -115,7 +126,18 @@ struct PopupRowView: View {
                 .foregroundStyle(primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-        case .header:
+        case .stackItem(let item, _):
+            Text(verbatim: item.displayText)
+                .font(.system(size: 13))
+                .foregroundStyle(primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        case .stackHint:
+            Text("Copy something to add it to the stack")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        case .header, .stackHeader:
             EmptyView()
         }
     }
@@ -199,7 +221,14 @@ struct PopupRowView: View {
                     .background(RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .fill(isSelected ? AnyShapeStyle(.white.opacity(0.2)) : AnyShapeStyle(.primary.opacity(0.07))))
             }
-        case .header:
+        case .stackItem(let item, _):
+            if item.isSensitive {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
+                    .accessibilityLabel(Text("Sensitive"))
+            }
+        case .header, .stackHeader, .stackHint:
             EmptyView()
         }
     }
