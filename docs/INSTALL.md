@@ -78,7 +78,13 @@ apply it.
 Quit Prism (menu bar icon → Quit Prism), install the new version as in step 1 (replacing
 the old one) and repeat step 2. Your history and settings are kept.
 
+The first time a new version opens, macOS asks once whether Prism may use its key in
+the Keychain ("Prism wants to use confidential information stored in “dev.local.prism”").
+Enter your Mac login password and choose **Always Allow**. That key encrypts your
+history on disk; Prism is self-signed, so macOS asks again after each update. If you
+choose Deny, your saved history stays intact but Prism can't open it until you allow access.
+
 ## Uninstalling
 
 Delete `/Applications/Prism.app`. To remove the data as well:
-`~/Library/Application Support/Prism`.
+`~/Library/Application Support/Prism`, plus the "dev.local.prism" item in Keychain Access.
