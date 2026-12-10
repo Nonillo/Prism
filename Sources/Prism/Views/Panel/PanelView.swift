@@ -35,13 +35,7 @@ struct PanelView: View {
             Divider().opacity(0.4)
             footer
         }
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.22))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(.white.opacity(0.12), lineWidth: 0.5)
-        )
+        .modifier(PopupChrome())
         .coordinateSpace(.named(PanelView.coordinateSpace))
         .tint(accent)
         .animation(.spring(response: 0.22, dampingFraction: 0.86), value: selectedID)
@@ -177,13 +171,7 @@ struct PanelView: View {
             .frame(height: PanelViewModel.headerHeight, alignment: .bottom)
             .padding(.bottom, 2)
         } else if case .header(let title) = row {
-            Text(verbatim: title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .frame(height: PanelViewModel.headerHeight, alignment: .bottom)
-                .padding(.bottom, 2)
+            PopupSectionHeader(title: title)
         } else {
             PopupRowView(row: row, isSelected: isSelected, accent: accent, namespace: selectionNamespace)
                 .onGeometryChange(for: CGRect?.self) { proxy in
@@ -254,12 +242,8 @@ struct PanelView: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            hint("↩", model.isTrusted && prefs.autoPaste ? "paste" : "copy")
-            if !prefs.alwaysPastePlainText {
-                hint("⌥↩", "plain text")
-            }
-            hint("⌘K", "actions")
-            hint("⌘P", "pin")
+            PopupFooterHints(pastes: model.isTrusted && prefs.autoPaste,
+                             showsPlainText: !prefs.alwaysPastePlainText)
             Spacer(minLength: 0)
             if !model.isTrusted && prefs.autoPaste {
                 Button {
@@ -285,16 +269,6 @@ struct PanelView: View {
             .help("Settings (⌘,)")
         }
         .padding(.horizontal, 10)
-        .frame(height: 26)
-    }
-
-    private func hint(_ key: String, _ label: LocalizedStringKey) -> some View {
-        HStack(spacing: 3) {
-            Text(verbatim: key)
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
-            Text(label)
-                .font(.system(size: 10))
-        }
-        .foregroundStyle(.tertiary)
+        .frame(height: PopupFooterHints.height)
     }
 }

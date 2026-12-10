@@ -23,7 +23,8 @@ struct AppearanceSettingsView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Preview").font(.system(size: 13, weight: .semibold))
-                    previewCard
+                    PopupPreview()
+                        .frame(maxWidth: .infinity)
                 }
                 .padding(18)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.primary.opacity(0.04)))
@@ -69,24 +70,5 @@ struct AppearanceSettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    private var previewCard: some View {
-        let accent = prefs.accent.color
-        return VStack(spacing: 0) {
-            Text("History")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .padding(.bottom, 4)
-            PopupRowView(row: .group(id: "demo-1", title: "1 – 10", count: 10, expanded: false),
-                         isSelected: true, accent: accent, namespace: ns)
-            PopupRowView(row: .group(id: "demo-2", title: "11 – 20", count: 10, expanded: false),
-                         isSelected: false, accent: accent, namespace: ns)
-        }
-        .padding(6)
-        .frame(width: 300)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

@@ -81,6 +81,9 @@ enum PopupRow: Identifiable {
 final class PanelViewModel {
     static let rowHeight: CGFloat = 28
     static let headerHeight: CGFloat = 24
+
+    /// "11 – 20" for the group that starts after `start` items (zero-based).
+    nonisolated static func groupTitle(start: Int) -> String { "\(start + 1) – \(start + 10)" }
     static let chromeHeight: CGFloat = 112
     static let maxHeight: CGFloat = 440
     static let minHeight: CGFloat = 190
@@ -150,7 +153,7 @@ final class PanelViewModel {
                 let end = min(start + 10, history.count)
                 let id = "g-\(start)"
                 let isOpen = expanded.contains(id)
-                rows.append(.group(id: id, title: "\(start + 1) – \(start + 10)", count: end - start, expanded: isOpen))
+                rows.append(.group(id: id, title: Self.groupTitle(start: start), count: end - start, expanded: isOpen))
                 if isOpen {
                     rows += history[start..<end].map { .entry(.clip($0), shortcut: nil, indent: true) }
                 }

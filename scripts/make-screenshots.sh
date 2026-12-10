@@ -173,6 +173,7 @@ for shot in "${SHOTS[@]}"; do
         settings-general-light) still settings light settings-general-light settings ;;
         settings-general-dark)  still settings dark settings-general-dark settings ;;
         shortcut-recorder)      still recorder light shortcut-recorder settings ;;
+        settings-appearance)    still appearance light settings-appearance settings ;;   # not in the README
         gif-stack)              gif gif-stack paste-stack-form 860 ;;
         gif-json)               gif gif-json quick-actions-json 860 ;;
         gif-search)             gif gif-search search 720 ;;

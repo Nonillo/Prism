@@ -79,14 +79,14 @@ final class DemoDirector {
         let model = panelModel
         model.prepareForOpen()
         switch scene {
-        case "settings", "recorder":
+        case "settings", "recorder", "appearance":
             recordShortcut = scene == "recorder"
             // The Settings window's material blurs whatever sits behind it, so put the
             // backdrop there first: the capture must never pick up the user's own windows.
             stageSize = CGSize(width: 1200, height: 1000)
             panelOrigin = nil
             showStage(level: .normal)
-            AppDelegate.shared?.openSettings(.general)
+            AppDelegate.shared?.openSettings(scene == "appearance" ? .appearance : .general)
             Task { [self] in
                 try? await Task.sleep(for: .seconds(0.4))
                 guard let stage = window,
