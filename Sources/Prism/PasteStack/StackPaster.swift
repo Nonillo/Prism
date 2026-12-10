@@ -111,44 +111,79 @@ struct PasteboardSnapshot {
 ///   copied, not a previous stack item.
 /// - The restore only happens if the pasteboard still holds our write; if the user copied
 ///   something meanwhile, their copy wins.
+/// - Concealed/transient/auto-generated content (passwords, one-time codes) and copies from
+///   excluded apps are never snapshotted: after the paste the pasteboard is cleared instead,
+///   so a password manager's auto-clear can't be undone by a restore.
+/// - A snapshot lives only until its restore (≈0.5 s), is dropped when the stack stops and
+///   is never restored once older than `maxSnapshotAge`.
 final class StackPaster {
+    /// What to do with the pasteboard after the simulated ⌘V.
+    enum Pending {
+        case restore(PasteboardSnapshot)
+        /// The previous contents were private: leave the pasteboard empty.
+        case clear
+    }
+
     let pasteboard: NSPasteboard
     /// Simulates ⌘V in the frontmost app.
     var postPaste: () async -> Void
     /// Called after each of our own writes so the clipboard monitor doesn't capture them.
     var onOwnWrite: () -> Void
+    /// Whether the current pasteboard contents come from an excluded app.
+    var isFromExcludedApp: () -> Bool
+    var now: () -> Date
     var restoreDelay: Duration
+    var maxSnapshotAge: TimeInterval = 5
 
-    private var saved: PasteboardSnapshot?
+    private(set) var pending: Pending?
+    private var pendingSince: Date?
     private var ownChangeCount: Int?
     private(set) var pendingRestore: Task<Void, Never>?
 
     init(pasteboard: NSPasteboard = .general,
          restoreDelay: Duration = .milliseconds(450),
          onOwnWrite: @escaping () -> Void = { ClipboardMonitor.shared.ignoreCurrentChange() },
+         isFromExcludedApp: @escaping () -> Bool = { ClipboardMonitor.shared.currentChangeIsFromExcludedApp() },
+         now: @escaping () -> Date = { Date() },
          postPaste: @escaping () async -> Void = { await StackPaster.postCommandV() }) {
         self.pasteboard = pasteboard
         self.restoreDelay = restoreDelay
         self.onOwnWrite = onOwnWrite
+        self.isFromExcludedApp = isFromExcludedApp
+        self.now = now
         self.postPaste = postPaste
     }
 
-    /// Writes `item`. With `simulatePaste`, sends ⌘V and restores the previous contents
-    /// afterwards; without it (no Accessibility), the item simply stays on the clipboard.
+    /// True when the pasteboard carries concealed/transient/auto-generated markers.
+    static func hasPrivacyMarkers(_ pasteboard: NSPasteboard) -> Bool {
+        let markers = ClipboardMonitor.privacyMarkers
+        if let types = pasteboard.types, types.contains(where: markers.contains) { return true }
+        return pasteboard.pasteboardItems?.contains { $0.types.contains(where: markers.contains) } ?? false
+    }
+
+    /// Writes `item`. With `simulatePaste`, sends ⌘V and then restores the previous contents
+    /// (or clears them if they were private); without it (no Accessibility), the item simply
+    /// stays on the clipboard and nothing is saved.
     func paste(_ item: StackItem, simulatePaste: Bool, plainText: Bool = false) {
         pendingRestore?.cancel()
         pendingRestore = nil
-        // Keep the original snapshot while our own previous write is still on the pasteboard.
-        if saved == nil || pasteboard.changeCount != ownChangeCount {
-            saved = PasteboardSnapshot(pasteboard)
+        // Keep the original state while our own previous write is still on the pasteboard.
+        if pending == nil || pasteboard.changeCount != ownChangeCount {
+            if !simulatePaste {
+                pending = nil
+            } else if Self.hasPrivacyMarkers(pasteboard) || isFromExcludedApp() {
+                pending = .clear
+            } else {
+                pending = .restore(PasteboardSnapshot(pasteboard))
+            }
+            pendingSince = now()
         }
         item.write(to: pasteboard, plainText: plainText)
         ownChangeCount = pasteboard.changeCount
         onOwnWrite()
 
         guard simulatePaste else {
-            saved = nil
-            ownChangeCount = nil
+            discard()
             return
         }
         pendingRestore = Task { [weak self] in
@@ -160,12 +195,31 @@ final class StackPaster {
         }
     }
 
-    /// Puts the saved contents back if the pasteboard still holds our write.
+    /// Puts the saved contents back (or clears private ones) if the pasteboard still holds
+    /// our write and the snapshot is fresh. The snapshot is dropped either way.
     func restoreNow() {
-        defer { saved = nil; ownChangeCount = nil; pendingRestore = nil }
-        guard let saved, pasteboard.changeCount == ownChangeCount else { return }
-        saved.restore(to: pasteboard)
+        let action = pending
+        let fresh = pendingSince.map { now().timeIntervalSince($0) <= maxSnapshotAge } ?? false
+        let untouched = pasteboard.changeCount == ownChangeCount
+        pending = nil
+        pendingSince = nil
+        ownChangeCount = nil
+        pendingRestore = nil
+        guard let action, untouched, fresh else { return }
+        switch action {
+        case .restore(let snapshot): snapshot.restore(to: pasteboard)
+        case .clear: pasteboard.clearContents()
+        }
         onOwnWrite()
+    }
+
+    /// Forgets any saved clipboard contents and cancels a pending restore (stack stopped).
+    func discard() {
+        pendingRestore?.cancel()
+        pendingRestore = nil
+        pending = nil
+        pendingSince = nil
+        ownChangeCount = nil
     }
 
     /// Waits (up to ~1 s) for ⌃/⌥/⇧ from the stack shortcut to be released, then posts a

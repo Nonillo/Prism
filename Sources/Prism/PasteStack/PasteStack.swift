@@ -56,6 +56,10 @@ final class PasteStack {
         idleTimer?.invalidate()
         idleTimer = nil
         hud.onEscape = nil
+        // Never keep the user's clipboard contents around once the stack is off. When the
+        // stack just ran out (.finished), the restore for that last paste is still due in
+        // ~0.5 s and drops the snapshot itself.
+        if reason != .finished { paster.discard() }
         AppDelegate.shared?.stackDidChangeState()
         switch reason {
         case .user: hud.show(String(localized: "Paste Stack stopped"), symbol: "stop.circle")
@@ -119,6 +123,7 @@ final class PasteStack {
     }
 
     private func stopQuietly() {
+        paster.discard()
         isActive = false
         queue.removeAll()
         idleTimer?.invalidate()
