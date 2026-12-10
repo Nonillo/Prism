@@ -85,7 +85,7 @@ final class HUDController {
     }
 }
 
-private struct HUDView: View {
+struct HUDView: View {
     let message: String
     let symbol: String
 

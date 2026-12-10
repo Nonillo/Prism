@@ -27,6 +27,15 @@ final class DataStore {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let storeURL = dir.appending(path: "Prism.store")
         let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        #if PRISM_DEMO
+        // Demo builds keep a fictional history in memory and never open the real store.
+        // swiftlint:disable:next force_try
+        container = try! ModelContainer(for: schema, configurations: [memory])
+        context.autosaveEnabled = true
+        reloadItems()
+        reloadFolders()
+        seedSnippetsIfNeeded()
+        #else
         if Vault.shared.cipher == nil {
             // Without the Keychain key nothing can be read or written safely: keep history in memory.
             NSLog("Prism: encryption key unavailable; history is kept in memory only this session.")
@@ -57,6 +66,7 @@ final class DataStore {
         }
         RunLoop.main.add(timer, forMode: .common)
         expiryTimer = timer
+        #endif
     }
 
     // MARK: - Encryption migration

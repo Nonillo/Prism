@@ -17,6 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = store
         panelController = PanelController()
         setupMainMenu()
+        #if PRISM_DEMO
+        // Demo builds: no menu bar icon, no global shortcuts, no clipboard capture.
+        DemoDirector.shared.run()
+        #else
         setupStatusItem()
         registerHotKeys()
         ClipboardMonitor.shared.start()
@@ -25,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             prefs.hasCompletedOnboarding = true
             settingsController.show(.general)
         }
+        #endif
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -41,9 +46,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Registers `slot` with `hotKey` (default: the saved one) and returns the Carbon status.
     @discardableResult
     private func registerHotKey(_ slot: HotKeySlot, _ hotKey: HotKey? = nil) -> OSStatus {
+        #if PRISM_DEMO
+        noErr // the demo build never registers global shortcuts
+        #else
         HotKeyManager.shared.register(hotKey ?? prefs.hotKey(for: slot), for: slot) { [weak self] in
             self?.hotKeyFired(slot)
         }
+        #endif
     }
 
     /// Registers every shortcut that should be live. The "paste next" shortcut only exists

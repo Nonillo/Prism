@@ -132,6 +132,18 @@ final class PasteStack {
         AppDelegate.shared?.stackDidChangeState()
     }
 
+    #if PRISM_DEMO
+    /// Demo only: shows the stack without the pasteboard or global shortcuts being involved.
+    func demoActivate() {
+        isActive = true
+        queue.removeAll()
+    }
+
+    func demoPopNext() -> StackItem? {
+        queue.popNext(reverse: prefs.stackReverseOrder)
+    }
+    #endif
+
     // MARK: Inactivity
 
     private func touch() { lastActivity = .now }

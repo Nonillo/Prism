@@ -63,6 +63,9 @@ struct HotKeyRecorder: View {
         }
         .animation(.easeInOut(duration: 0.15), value: model.isRecording)
         .onDisappear { model.cancel() }
+        #if PRISM_DEMO
+        .onAppear { if slot == .popup, DemoDirector.shared.recordShortcut { model.start() } }
+        #endif
     }
 }
 

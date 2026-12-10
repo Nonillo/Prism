@@ -16,12 +16,17 @@ final class Vault {
     private var strings: [Data: String] = [:]
 
     private init() {
+        #if PRISM_DEMO
+        // Demo builds never touch the Keychain: an ephemeral key for the in-memory store.
+        cipher = PayloadCipher(key: PayloadCipher.randomKey())
+        #else
         do {
             cipher = PayloadCipher(key: try KeychainKey.loadOrCreate(service: AppEnvironment.keychainService))
         } catch {
             keyError = String(describing: error)
             NSLog("Prism: could not load the encryption key from the Keychain: \(error)")
         }
+        #endif
     }
 
     /// Ephemeral key used when the Keychain is unavailable (in-memory history only).
@@ -109,6 +114,12 @@ enum AppEnvironment {
     }
 
     static let defaults: UserDefaults = {
+        #if PRISM_DEMO
+        // Demo builds use their own throwaway preferences, reset at every launch.
+        let suite = "dev.local.prism.demo.prefs"
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        if let demo = UserDefaults(suiteName: suite) { return demo }
+        #endif
         if let suite = env["PRISM_DEFAULTS_SUITE"], !suite.isEmpty, let custom = UserDefaults(suiteName: suite) {
             return custom
         }

@@ -10,6 +10,8 @@
 #                           when unset, the default search list is used
 #   PRISM_UPDATE_FEED_URL   update feed URL (default GitHub Releases; "" = hidden)
 #   PRISM_ALLOW_ADHOC=1     allow ad-hoc signing if the identity is not available
+#   PRISM_DEMO_BUILD=1      screenshot build (dist/demo/Prism.app, bundle id dev.local.prism.demo,
+#                           compiled with -DPRISM_DEMO, ad-hoc signed). See docs/SCREENSHOTS.md.
 set -euo pipefail
 
 # `timeout` is not available on every macOS version: without it, commands run unbounded.
@@ -19,6 +21,14 @@ cd "$(dirname "$0")"
 ROOT="$(pwd)"
 APP="$ROOT/dist/Prism.app"
 CONFIG="release"
+SWIFT_ARGS=()
+BUNDLE_ID="dev.local.prism"
+DEMO="${PRISM_DEMO_BUILD:-0}"
+if [[ "$DEMO" == "1" ]]; then
+    APP="$ROOT/dist/demo/Prism.app"
+    SWIFT_ARGS=(-Xswiftc -DPRISM_DEMO --scratch-path "$ROOT/.build/demo")
+    BUNDLE_ID="dev.local.prism.demo"
+fi
 
 if [[ "${1:-}" == "clean" ]]; then
     rm -rf .build dist
@@ -32,8 +42,8 @@ BUILD="$(grep -E '^BUILD=' VERSION | cut -d= -f2 | tr -d '[:space:]')"
 [[ -n "$VERSION" && -n "$BUILD" ]] || { echo "✗ Malformed VERSION file"; exit 1; }
 
 echo "▸ Building Prism $VERSION ($BUILD) [$CONFIG]…"
-swift build -c "$CONFIG"
-BIN="$(swift build -c "$CONFIG" --show-bin-path)/Prism"
+swift build -c "$CONFIG" ${SWIFT_ARGS[@]+"${SWIFT_ARGS[@]}"}
+BIN="$(swift build -c "$CONFIG" ${SWIFT_ARGS[@]+"${SWIFT_ARGS[@]}"} --show-bin-path)/Prism"
 
 echo "▸ Packaging Prism.app…"
 rm -rf "$APP"
@@ -43,6 +53,7 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 PLIST="$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$PLIST"
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$PLIST"
 # Update feed: GitHub Releases API by default. PRISM_UPDATE_FEED_URL="" disables it.
 FEED_URL="${PRISM_UPDATE_FEED_URL-https://api.github.com/repos/Nonillo/Prism/releases/latest}"
 /usr/libexec/PlistBuddy -c "Set :PrismUpdateFeedURL $FEED_URL" "$PLIST"
@@ -67,7 +78,9 @@ IDENTITY="${PRISM_SIGN_IDENTITY:-Prism Local Signing}"
 SIGNED_WITH="adhoc"
 KEYCHAIN_ARGS=()
 [[ -n "${PRISM_SIGNING_KEYCHAIN:-}" ]] && KEYCHAIN_ARGS=(--keychain "$PRISM_SIGNING_KEYCHAIN")
-if security find-identity -p codesigning ${PRISM_SIGNING_KEYCHAIN:+"$PRISM_SIGNING_KEYCHAIN"} 2>/dev/null \
+if [[ "$DEMO" == "1" ]]; then
+    : # the demo build is always ad-hoc signed (it never touches the Keychain)
+elif security find-identity -p codesigning ${PRISM_SIGNING_KEYCHAIN:+"$PRISM_SIGNING_KEYCHAIN"} 2>/dev/null \
     | grep -q "\"$IDENTITY\""; then
     echo "▸ Signing with \"${IDENTITY}\" (stable signature, hardened runtime)…"
     # timeout: if the keychain asks for permission with a dialog, we don't hang.
@@ -88,7 +101,7 @@ MSG
 fi
 if [[ "$SIGNED_WITH" == "adhoc" ]]; then
     echo "▸ Signing ad-hoc (create a stable signature with ./scripts/create-signing-cert.sh)…"
-    codesign --force --identifier dev.local.prism -s - "$APP"
+    codesign --force --identifier "$BUNDLE_ID" -s - "$APP"
 fi
 codesign --verify --strict "$APP"
 

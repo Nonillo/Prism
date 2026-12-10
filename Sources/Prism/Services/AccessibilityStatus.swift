@@ -14,7 +14,11 @@ final class AccessibilityStatus {
     static let shared = AccessibilityStatus()
 
     /// Whether Prism can post ⌘V into other apps.
+    #if PRISM_DEMO
+    private(set) var isTrusted = true
+    #else
     private(set) var isTrusted: Bool = AXIsProcessTrusted()
+    #endif
     /// The user asked for access but we're still untrusted ~10 s later
     /// (typically a stale entry from an older signature in the Accessibility list).
     private(set) var showTroubleshooting = false
@@ -35,7 +39,11 @@ final class AccessibilityStatus {
 
     /// Re-reads the permission and stops polling once it's granted.
     func refresh() {
+        #if PRISM_DEMO
+        let trusted = AXIsProcessTrusted() || DemoDirector.showsGrantedAccess
+        #else
         let trusted = AXIsProcessTrusted()
+        #endif
         if trusted != isTrusted { isTrusted = trusted }
         if trusted {
             requestedAt = nil
