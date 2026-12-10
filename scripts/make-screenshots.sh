@@ -86,10 +86,15 @@ window_id() {
     echo "$id"
 }
 
-# Shrinks a capture to an 8-bit palette PNG (with alpha), keeping the @2x size.
+# window_origin <id>: "x y" of a window in points (top-left origin).
+window_origin() {
+    "$IDS" "$PID" | awk -F'\t' -v id="$1" '$1 == id { split($4, p, ","); print p[1], p[2]; exit }'
+}
+
+# Shrinks a capture to an opaque 8-bit palette PNG, keeping the @2x size.
 optimize_png() {
     ffmpeg -loglevel error -y -i "$1" -vf \
-        "split[a][b];[a]palettegen=max_colors=256:reserve_transparent=1:stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a:alpha_threshold=128" \
+        "format=rgb24,split[a][b];[a]palettegen=max_colors=256:reserve_transparent=0:stats_mode=full[p];[b][p]paletteuse=dither=sierra2_4a" \
         -pix_fmt pal8 "$2"
 }
 
@@ -97,18 +102,28 @@ optimize_png() {
 still() {
     local target=${4:-stage}
     launch "$1" "$2"
-    local id; id=$(window_id "$target")
+    local stage; stage=$(window_id stage)
+    screencapture -x -o -l "$stage" "$WORK/raw.png"
     if [ "$target" = settings ]; then
-        screencapture -x -l "$id" "$WORK/raw.png"       # keep the window shadow
+        # The Settings window sits on the backdrop window. Each is captured on its own, so
+        # composite them here (with a drawn shadow) into one opaque image.
+        local win; win=$(window_id settings)
+        screencapture -x -o -l "$win" "$WORK/window.png"
+        local sx sy wx wy
+        read -r sx sy <<<"$(window_origin "$stage")"
+        read -r wx wy <<<"$(window_origin "$win")"
+        local scale; scale=$(( $(sips -g pixelWidth "$WORK/raw.png" | awk '/pixelWidth/ { print $2 }') \
+                               / $("$IDS" "$PID" | awk -F'\t' -v id="$stage" '$1 == id { split($2, s, "x"); print s[1] }') ))
+        local x=$(( (wx - sx) * scale )) y=$(( (wy - sy) * scale )) pad=$(( 60 * scale ))
+        quit
+        ffmpeg -loglevel error -y -i "$WORK/raw.png" -i "$WORK/window.png" -filter_complex \
+            "[1]split[win][s];[s]format=rgba,pad=iw+2*$pad:ih+2*$pad:$pad:$pad:color=black@0,colorchannelmixer=rr=0:gg=0:bb=0:aa=0.45,boxblur=luma_radius=$((22 * scale)):luma_power=2:alpha_radius=$((22 * scale)):alpha_power=2[sh];[0][sh]overlay=$((x - pad)):$((y - pad + 14 * scale))[bg];[bg][win]overlay=$x:$y,format=rgb24" \
+            -frames:v 1 "$WORK/composite.png"
+        mv "$WORK/composite.png" "$WORK/raw.png"
     else
-        screencapture -x -o -l "$id" "$WORK/raw.png"
+        quit
     fi
-    quit
-    if [ "$target" = settings ]; then
-        cp "$WORK/raw.png" "$OUT/$3.png"   # a palette would turn the soft shadow into a hard edge
-    else
-        optimize_png "$WORK/raw.png" "$OUT/$3.png"
-    fi
+    optimize_png "$WORK/raw.png" "$OUT/$3.png"
     echo "  $OUT/$3.png ($(du -h "$OUT/$3.png" | cut -f1 | tr -d ' '))"
 }
 
@@ -135,7 +150,7 @@ gif() {
     quit
     # One GIF frame per step with its own delay (no fixed frame rate): far smaller files.
     ffmpeg -loglevel error -y -f concat -safe 0 -i "$list" -vf \
-        "scale=$3:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:reserve_transparent=1:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle:alpha_threshold=128" \
+        "format=rgb24,scale=$3:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=192:reserve_transparent=0:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
         -fps_mode vfr -loop 0 "$OUT/$2.gif"
     echo "  $OUT/$2.gif ($(du -h "$OUT/$2.gif" | cut -f1 | tr -d ' '))"
 }

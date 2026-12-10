@@ -356,8 +356,9 @@ struct DemoStageView: View {
                     .transition(.opacity)
             }
         }
+        // Square and fully opaque: captures have no alpha edges to fringe.
         .frame(width: director.stageSize.width, height: director.stageSize.height, alignment: .topLeading)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipped()
     }
 
     private var menuBar: some View {

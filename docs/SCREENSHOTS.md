@@ -51,8 +51,10 @@ mode. Animated scenes advance one step on each `SIGUSR1` and log `DEMO_READY`,
 - Only Prism's own windows are captured, by window ID (`screencapture -l <id>`), never the
   screen or a region. The IDs come from `scripts/window-ids.swift`, which lists the
   on-screen windows of the demo process with `CGWindowListCopyWindowInfo`.
-- Stills are @2x PNGs reduced to an 8-bit palette with ffmpeg (`palettegen`/`paletteuse`);
-  Settings shots keep full RGBA so the window shadow stays soft.
+- The backdrop is square and opaque, so no image has transparent edges. The Settings
+  window and the backdrop behind it are captured separately (`screencapture -o -l`) and
+  composited with ffmpeg, with a drawn soft shadow.
+- Stills are opaque @2x PNGs reduced to an 8-bit palette with ffmpeg (`palettegen`/`paletteuse`).
 - GIFs have one frame per scripted step, each shown for that step's hold time, rather than a
   fixed frame rate, which keeps them small. They are scaled with Lanczos and quantized with
   an ffmpeg palette.
